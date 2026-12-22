@@ -75,6 +75,14 @@ function writeModel(model) {
     return false;
   }
 }
+function persistBoardChange(previous, message = 'Cambio guardado en este navegador.') {
+  if (serverMode && typeof window.portalSaveDirect === 'function') {
+    window.portalSaveDirect(previous);
+  } else {
+    writeModel(mainState);
+    notifyUser(message);
+  }
+}
 function monthValue(index, model = state) {
   const [year, month] = model.start.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1 + index, 1));
@@ -163,11 +171,13 @@ setSale = function(productId, conditionId, month, value) {
   if (state === mainState && (month > state.cutoff || !historicalUnlocked)) return 'Edita las proyecciones en el playground. Los históricos requieren aceptar la advertencia.';
   if (!Number.isFinite(value) || value < 0 || (month <= state.cutoff && !Number.isInteger(value))) return 'Cantidad inválida: usa enteros en históricos y decimales no negativos en proyecciones.';
   const p = state.products.find(x => x.id === productId), c = p.conditions.find(x => x.id === conditionId);
+  const previous = state === mainState ? clone(mainState) : null;
   const sales = Array.from({length: Math.max(month + 1, c.sales.length)}, (_, i) => i === month ? value : (c.sales[i] || 0));
   const candidate = {...p, conditions: p.conditions.map(x => x === c ? {...x, sales} : x)};
   const error = validateInventory(state.products.map(x => x === p ? candidate : x));
   if (error) return error;
   c.sales = sales;
+  if (state === mainState) persistBoardChange(previous, 'Registro histórico guardado directamente en este navegador.');
   return '';
 };
 

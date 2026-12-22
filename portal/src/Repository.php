@@ -65,14 +65,14 @@ final class Repository
         $this->insert('saved_scenarios',['name'=>$name,'origin_id'=>$origin,'restored_from_id'=>$restored,'format_version'=>Model::FORMAT,'calculation_version'=>Model::CALCULATION,'history_accepted_at'=>$accepted?gmdate('Y-m-d H:i:s'):null,'model_json'=>json_encode(Model::client($model),JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]);
         return (int)$this->db->lastInsertId();
     }
-    public function save(array $input,int $expectedRevision,string $mode,bool $historyAccepted,string $name,?int $restoreId=null): array
+    public function save(array $input,int $expectedRevision,string $mode,bool $historyAccepted,string $name,?int $restoreId=null,bool $createVersion=true): array
     {
         if(!in_array($mode,['main','projection','restore'],true))Model::fail('Operación inválida.');
         $name=Model::name($name,120);
         $this->db->beginTransaction();
         try{
             $revision=(int)$this->db->query('SELECT revision FROM model_settings WHERE id=1 FOR UPDATE')->fetchColumn();
-            if($revision!==$expectedRevision)throw new Conflict('El servidor tiene cambios más recientes. Recarga los datos antes de guardar.');
+            if($revision!==$expectedRevision)throw new Conflict('El servidor tiene cambios más recientes. Revisa las versiones o vuelve a abrir el tablero antes de guardar.');
             $before=$this->load()['model'];
             if($mode==='restore'){
                 $statement=$this->db->prepare('SELECT * FROM saved_scenarios WHERE id=?');
@@ -86,11 +86,10 @@ final class Repository
             $historicalChange=Model::history($before)!=Model::history($after);
             if($historicalChange && ($mode==='projection' || !$historyAccepted))Model::fail('Los históricos cambiaron. Debes aceptar la advertencia antes de corregirlos o restaurarlos.');
             if($mode==='projection' && $before['units']!=$after['units'])Model::fail('La proyección debe usar el inventario vigente.');
-            $origin=$this->db->query('SELECT MAX(id) FROM saved_scenarios')->fetchColumn();
-            // Archive before every replacement, including changes imported from outside the UI.
-            $backup=$this->archive($before,'Estado anterior a '.$name,$origin?(int)$origin:null,null,false);
+            $origin=$createVersion?$this->db->query('SELECT MAX(id) FROM saved_scenarios')->fetchColumn():null;
+            $backup=$createVersion?$this->archive($before,'Estado anterior a '.$name,$origin?(int)$origin:null,null,false):null;
             $this->write($after);
-            $id=$this->archive($after,$name,$backup,$restoreId,$historyAccepted);
+            $id=$createVersion?$this->archive($after,$name,$backup,$restoreId,$historyAccepted):null;
             $result=$this->load();$result['scenarioId']=$id;
             $this->db->commit();return $result;
         }catch(\Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}

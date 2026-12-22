@@ -44,6 +44,7 @@
     .btn { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 9px; padding: 10px 13px; font-weight: 700; box-shadow: 0 3px 12px rgba(20, 58, 61, .04); }
     .btn:hover { border-color: #a9c9c2; transform: translateY(-1px); }
     .btn.primary { color: white; background: var(--mint-strong); border-color: var(--mint-strong); }
+    .btn.danger { color: #9f3f36; border-color: #e7b8b2; background: #fff8f6; }
     .btn.ghost { background: transparent; box-shadow: none; }
     .kpis { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 13px; margin-bottom: 18px; }
     .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 15px; padding: 17px 18px; box-shadow: var(--shadow); }
@@ -555,9 +556,10 @@
       field('inventoryRows').innerHTML = inventoryRows().map(unit => `<tr>
         <td>${escapeHtml(unit.name)}</td><td>${number(unit.stock)}</td>
         <td>${number(unit.used)}</td><td class="available-count">${number(unit.available)}</td>
-        <td><button class="btn" data-edit-unit="${unit.id}" aria-label="Editar inventario de ${escapeHtml(unit.name)}">Editar unidad</button></td>
+        <td><button class="btn" data-edit-unit="${unit.id}" aria-label="Editar inventario de ${escapeHtml(unit.name)}">Editar unidad</button> <button class="btn danger" data-delete-unit="${unit.id}" aria-label="Eliminar inventario de ${escapeHtml(unit.name)}">Eliminar</button></td>
       </tr>`).join('');
       document.querySelectorAll('[data-edit-unit]').forEach(btn => btn.addEventListener('click', () => openUnitEditor(Number(btn.dataset.editUnit))));
+      document.querySelectorAll('[data-delete-unit]').forEach(btn => btn.addEventListener('click', () => deleteUnit(Number(btn.dataset.deleteUnit))));
     }
     let editingUnitId = null;
     function openUnitEditor(unitId = null) {
@@ -574,6 +576,8 @@
     field('unitForm').addEventListener('submit', event => {
       event.preventDefault();
       if (!field('unitForm').reportValidity()) return;
+      if (state === playground) { field('unitError').textContent = 'Regresa al tablero principal para administrar unidades.'; return; }
+      const previous = clone(mainState);
       const name = field('unitName').value.trim();
       const stock = Number(field('unitStock').value);
       if (!name || field('unitStock').value === '' || !Number.isSafeInteger(stock) || stock < 0) {
@@ -594,7 +598,23 @@
       field('unitDialog').close();
       field('salesError').textContent = '';
       render();
+      persistBoardChange(previous, existing ? 'Unidad actualizada.' : 'Unidad creada.');
     });
+    function deleteUnit(unitId) {
+      if (state === playground) { notifyUser('Regresa al tablero principal para administrar unidades.'); return; }
+      const unit = state.units.find(u => u.id === unitId);
+      if (!unit) return;
+      const usage = inventoryRows().find(u => u.id === unitId);
+      if (usage?.used > 0 || state.products.some(p => p.composition.some(part => part.unitId === unitId))) {
+        notifyUser('No se puede eliminar esta unidad porque está utilizada por ventas o por la composición de un producto.');
+        return;
+      }
+      if (!confirm(`¿Eliminar la unidad «${unit.name}»?`)) return;
+      const previous = clone(mainState);
+      state.units = state.units.filter(u => u.id !== unitId);
+      render();
+      persistBoardChange(previous, 'Unidad eliminada.');
+    }
     field('addUnit').addEventListener('click', () => openUnitEditor());
     field('cancelUnit').addEventListener('click', () => field('unitDialog').close());
 
@@ -607,6 +627,7 @@
             <div><h3>${escapeHtml(p.name)}</h3><p>${escapeHtml(compositionLabel(p))} por contrato · ${p.conditions.length} condición(es)</p><p>${number(contractsSold(p))} contratos registrados · Capacidad actual: ${number(additionalContracts(p))} contratos adicionales con el stock compartido.</p></div>
             <div class="actions">
               <button class="btn" data-edit-product="${p.id}">Editar producto</button>
+              <button class="btn danger" data-delete-product="${p.id}">Eliminar producto</button>
               <button class="btn primary" data-add-condition="${p.id}">＋ Condición</button>
             </div>
           </div>
@@ -620,12 +641,40 @@
                 <td>${c.terms ? c.terms + ' meses' : 'Sin financiamiento'}</td>
                 <td>${c.rgType === 'fixed' ? money(c.rgValue) + '/mes<small>Monto fijo por contrato</small>' : pct(c.rgValue) + ' anual<small>Sobre el precio del contrato</small>'}</td>
                 <td>${c.rgMonths} meses</td>
-                <td><button class="btn" data-edit-condition="${p.id}-${c.id}" aria-label="Editar ${escapeHtml(c.name)} de ${escapeHtml(p.name)}">Editar condición</button></td>
+                <td><button class="btn" data-edit-condition="${p.id}-${c.id}" aria-label="Editar ${escapeHtml(c.name)} de ${escapeHtml(p.name)}">Editar condición</button> <button class="btn danger" data-delete-condition="${p.id}-${c.id}" aria-label="Eliminar ${escapeHtml(c.name)} de ${escapeHtml(p.name)}">Eliminar</button></td>
               </tr>`).join('')}</tbody>
             </table>
           </div>` : '<div class="empty">Este producto aún no tiene condiciones. Usa «＋ Condición» para crear la primera.</div>'}
         </article>`).join('');
       document.querySelectorAll('[data-edit-product]').forEach(btn => btn.addEventListener('click', () => openProductEditor(Number(btn.dataset.editProduct))));
+      document.querySelectorAll('[data-delete-product]').forEach(btn => btn.addEventListener('click', () => deleteProduct(Number(btn.dataset.deleteProduct))));
+      document.querySelectorAll('[data-delete-condition]').forEach(btn => btn.addEventListener('click', () => {
+        const [pid, cid] = btn.dataset.deleteCondition.split('-').map(Number);
+        deleteCondition(pid, cid);
+      }));
+    }
+    function deleteProduct(productId) {
+      if (state === playground) { notifyUser('Regresa al tablero principal para administrar productos.'); return; }
+      const product = state.products.find(p => p.id === productId);
+      if (!product) return;
+      if (contractsSold(product) > 0) { notifyUser('No se puede eliminar un producto con ventas asociadas.'); return; }
+      if (!confirm(`¿Eliminar el producto «${product.name}» y sus condiciones?`)) return;
+      const previous = clone(mainState);
+      state.products = state.products.filter(p => p.id !== productId);
+      render();
+      persistBoardChange(previous, 'Producto eliminado.');
+    }
+    function deleteCondition(productId, conditionId) {
+      if (state === playground) { notifyUser('Regresa al tablero principal para administrar condiciones.'); return; }
+      const product = state.products.find(p => p.id === productId);
+      const condition = product?.conditions.find(c => c.id === conditionId);
+      if (!product || !condition) return;
+      if (condition.sales.some(n => Number(n) > 0)) { notifyUser('No se puede eliminar una condición con ventas asociadas.'); return; }
+      if (!confirm(`¿Eliminar la condición «${condition.name}»?`)) return;
+      const previous = clone(mainState);
+      product.conditions = product.conditions.filter(c => c.id !== conditionId);
+      render();
+      persistBoardChange(previous, 'Condición eliminada.');
     }
     let editingProductId = null;
     function openProductEditor(productId = null) {
@@ -643,6 +692,8 @@
     field('productForm').addEventListener('submit', event => {
       event.preventDefault();
       if (!field('productForm').reportValidity()) return;
+      if (state === playground) { field('productError').textContent = 'Regresa al tablero principal para administrar productos.'; return; }
+      const previous = clone(mainState);
       const name = field('productName').value.trim();
       const quantities = [...document.querySelectorAll('[data-composition-unit]')].map(input => ({ unitId: Number(input.dataset.compositionUnit), quantity: Number(input.value) }));
       if (!name || quantities.some(part => !Number.isSafeInteger(part.quantity) || part.quantity < 0)) {
@@ -666,6 +717,7 @@
       field('productDialog').close();
       render();
       showView('catalog');
+      persistBoardChange(previous, editingProductId !== null ? 'Producto actualizado.' : 'Producto creado.');
     });
     field('cancelProduct').addEventListener('click', () => field('productDialog').close());
     let editingCondition = null;
@@ -708,6 +760,8 @@
       event.preventDefault();
       if (handleScenarioCondition()) return;
       if (!field('conditionForm').reportValidity()) return;
+      if (state === playground) { field('formError').textContent = 'Regresa al tablero principal para administrar condiciones.'; return; }
+      const previous = clone(mainState);
       const values = {
         name: field('conditionName').value.trim(),
         price: Number(field('conditionPrice').value),
@@ -724,6 +778,7 @@
       p.open = true;
       field('conditionDialog').close();
       render();
+      persistBoardChange(previous, editingCondition ? 'Condición actualizada.' : 'Condición creada.');
     });
     field('cancelCondition').addEventListener('click', () => field('conditionDialog').close());
     document.getElementById('addProduct').addEventListener('click', addProduct);

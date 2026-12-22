@@ -33,7 +33,7 @@ No existen `condition_months`, `product_months` ni `product_month_units`. La aus
 
 Las condiciones sin ventas pueden editarse libremente. Las que tienen ventas requieren otra condición para ofrecer términos distintos. Para corregir un error en la misma condición, acepta la advertencia desde el tablero principal: se recalculan todos sus registros asociados. Renombrar no modifica términos. La composición de productos con ventas tiene la misma protección. La API valida estas reglas además de la interfaz.
 
-Guardar condición/producto aplica al borrador en pantalla. **Guardar cambios del tablero** persiste en MariaDB; **Guardar proyección** persiste la simulación. El playground no modifica históricos ni el inventario vigente. Los borradores no sobreviven al cierre de página. Un conflicto de revisión impide sobrescribir cambios de otra pestaña.
+Crear o editar productos, unidades y condiciones se guarda directamente en MariaDB. **Guardar versión** crea una copia explícita del tablero; **Guardar proyección** publica la simulación del playground. Los históricos se guardan directamente después del disclaimer. El playground no modifica históricos ni el inventario vigente. Un conflicto de revisión impide sobrescribir cambios de otra pestaña.
 
 Los ocho conceptos se calculan desde condiciones y ventas. Cobranza y RG empiezan al mes siguiente; cada una dura su propio plazo. La RG porcentual es anual sobre el precio completo, dividida entre doce. Las copias de escenarios recuperan el modelo completo, no versiones del código.
 
@@ -54,4 +54,4 @@ node test-scenario.cjs
 & C:\xampp\php\php.exe portal/tests/integration.php
 ```
 
-La suite PHP crea y elimina una base temporal `flujo_ventas_test_*`. Verifica el esquema, guardado directo de RG, recarga, condiciones vendidas, stock, cálculos, históricos, revisión, restauración y rollback. No escribe ventas en la base principal. La suite JavaScript comprueba edición, protección, proyección, aislamiento, guardado y plazos con DOM simulado.
+La suite PHP crea y elimina una base temporal `flujo_ventas_test_*`. Verifica el esquema, guardado directo de RG, persistencia sin versión, condiciones vendidas, stock, cálculos, históricos, revisión, restauración y rollback. No escribe ventas en la base principal. La suite JavaScript comprueba edición, protección, proyección, aislamiento, guardado y plazos con DOM simulado.

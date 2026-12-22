@@ -7,7 +7,7 @@
   let pendingHistoricalConsent = false;
   const bar = document.createElement('div');
   bar.className = 'scenario-bar';
-  bar.innerHTML = '<strong>Base de datos · XAMPP</strong><p id="serverStatus" role="status"></p><div class="actions"><button class="btn" id="serverReload">Recargar del servidor</button><button class="btn" id="serverSnapshots">Escenarios guardados</button><button class="btn primary" id="serverSave">Guardar cambios del tablero</button></div>';
+  bar.innerHTML = '<strong>Base de datos · XAMPP</strong><p id="serverStatus" role="status"></p><div class="actions"><button class="btn" id="serverSnapshots">Escenarios guardados</button><button class="btn primary" id="serverSave">Guardar versión</button></div>';
   field('timelineBar').after(bar);
   const dialog = document.createElement('dialog');
   dialog.id = 'snapshotsDialog';
@@ -19,8 +19,7 @@
     document.querySelectorAll('main, dialog').forEach(element => { element.inert = busy; });
     const changed = dataKey(mainState) !== savedKey;
     field('serverStatus').textContent = busy ? 'Guardando…' : 'Revisión '+revision+' · '+(changed ? 'Hay cambios pendientes en el tablero.' : 'Tablero sincronizado con MariaDB.')+(playground ? ' Hay una simulación provisional.' : '');
-    field('serverSave').disabled = busy || !changed || state === playground;
-    field('serverReload').disabled = busy;
+    field('serverSave').disabled = busy || state === playground;
     field('saveScenario').disabled = busy;
     field('restoreSnapshot').disabled = busy || selectedSnapshot === null;
     field('boardMode').textContent = state === playground ? 'Playground · cambios provisionales' : 'Tablero principal · MariaDB';
@@ -48,7 +47,7 @@
     field('showPlayground').setAttribute('aria-pressed','false');
     render();
   }
-  async function save(mode) {
+  async function save(mode, previous = null) {
     if (busy) return;
     if (mode === 'projection' && !playground) return;
     if (mode === 'projection' && (dataKey(mainState) !== baseKey || dataKey(mainState) !== savedKey)) {
@@ -56,29 +55,29 @@
     }
     busy=true;status();
     try {
-      const accepted = mode === 'main' && (historicalUnlocked || pendingHistoricalConsent);
+      const accepted = (mode === 'main' || mode === 'direct') && (historicalUnlocked || pendingHistoricalConsent);
       if (accepted) await api({action:'accept-history',accepted:true});
+      const direct = mode === 'direct';
       const model = clone(mode === 'projection' ? playground : mainState);
       if (mode === 'projection') model.forecastSettings = clone(projectionSettings);
-      const data = await api({action:'save',model,revision,mode,acceptHistory:accepted,name:mode==='projection'?'Proyección del playground':'Cambios del tablero'});
-      accept(data);
-      notifyUser('Datos guardados en MariaDB. Se conservó una copia del estado anterior y del nuevo escenario.');
+      const data = await api({action:'save',model,revision,mode:direct?'main':mode,createVersion:!direct,acceptHistory:accepted,name:mode==='projection'?'Proyección del playground':direct?'Cambio directo del tablero':'Guardar versión'});
+      if (direct) {
+        mainState = clone(data.model); state = mainState; revision = data.revision; savedKey = dataKey(mainState); render();
+        notifyUser('Cambio guardado directamente en MariaDB.');
+      } else {
+        accept(data);
+        notifyUser('Versión guardada en MariaDB. Se conservó una copia anterior y el nuevo estado.');
+      }
     } catch(error) {
+      if (direct && previous) { mainState = clone(previous); state = mainState; render(); }
       notifyUser(error.message + ' Tus cambios siguen en pantalla; no se guardó una versión parcial.');
     } finally { busy=false;status(); }
   }
   window.portalSaveProjection = () => save('projection');
+  window.portalSaveDirect = previous => save('direct', previous);
   field('serverSave').addEventListener('click',()=>save('main'));
   field('acceptHistory').addEventListener('click',()=>{
     if(field('historyConsent').checked)pendingHistoricalConsent=true;
-  });
-  field('serverReload').addEventListener('click',async()=>{
-    if (busy) return;
-    if ((playground || dataKey(mainState)!==savedKey) && !confirm('Recargar descartará los cambios pendientes y la simulación. ¿Continuar?')) return;
-    busy=true;status();
-    try { accept(await api());notifyUser('Datos recuperados del servidor.'); }
-    catch(error){notifyUser(error.message);}
-    finally{busy=false;status();}
   });
   field('serverSnapshots').addEventListener('click',async()=>{
     selectedSnapshot=null;field('snapshotSelection').textContent='Selecciona una copia.';
@@ -112,5 +111,5 @@
   });
   document.querySelector('.eyebrow').textContent='Flujo de ventas · portal PHP';
   render();
-  notifyUser('Conectado a MariaDB. Usa «Guardar cambios del tablero» o «Guardar proyección» para conservar tus cambios. El playground es provisional.');
+  notifyUser('Conectado a MariaDB. Los cambios de catálogo se guardan directamente; usa «Guardar versión» para crear una copia y «Guardar proyección» para publicar el playground.');
 })();

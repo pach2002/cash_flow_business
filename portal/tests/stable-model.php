@@ -20,6 +20,9 @@ try{
  check((int)$db->query('SELECT rent_months FROM contract_conditions WHERE id=1')->fetchColumn()===24,'RG 24 guardada directamente en la condición');
  check($repo->current()['model']['products'][0]['conditions'][0]['rgMonths']===24,'Recarga conserva RG 24');
  check((int)$db->query('SELECT COUNT(*) FROM monthly_sales')->fetchColumn()===0,'Editar condición no crea filas mensuales');
+ $copies=count($repo->scenarios());$m['units'][1]['name']='Playa editada';
+ $saved=$repo->save($m,$r,'main',false,'Edición directa',null,false);$m=$saved['model'];$r=$saved['revision'];
+ check($saved['scenarioId']===null && count($repo->scenarios())===$copies,'Cambios directos persisten sin crear versión');
  $bad=$m;$bad['products'][0]['conditions'][0]['monthTerms'][23]=Model::terms($bad['products'][0]['conditions'][0]);
  rejects(fn()=>$repo->save($bad,$r,'main',false,'Inválido'),'Rechaza configuración mensual antigua');
  $m['products'][0]['conditions'][0]['sales'][23]=2.5;
