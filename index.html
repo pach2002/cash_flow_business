@@ -141,6 +141,9 @@
     .scenario-bar label { display: inline-flex; flex-direction: column; gap: 5px; font-size: 12px; margin: 6px 12px 6px 0; }
     .scenario-bar input, .scenario-bar select { border: 1px solid #b9cfc8; border-radius: 7px; padding: 8px; max-width: 230px; }
     .scenario-bar p { margin: 8px 0; }
+    .playground-inputs { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-top: 14px; }
+    .playground-inputs label { margin: 0; }
+    .playground-inputs .btn { margin-bottom: 0; }
     #playgroundControls { background: #fff9eb; border-color: #e5cc8f; }
     #appNotice:not(:empty) { padding: 12px; background: #eaf4f1; border-radius: 8px; white-space: pre-line; }
     .month-kind { display: block; font-weight: 500; margin-top: 4px; }
@@ -209,10 +212,11 @@
       <section class="scenario-bar" id="playgroundControls" hidden aria-label="Controles de proyección">
         <strong>Simulación provisional</strong>
         <p>Los históricos son referencia. Los cambios futuros se publican en el tablero principal solo al guardar.</p>
-        <label>Crecimiento global (%)<input id="forecastRate" type="number" step="any" min="-100" max="10000" value="10"></label>
-        <button class="btn" id="applyForecast">Aplicar porcentaje global</button>
-        <br>
-        <label>Proyección disponible hasta<input id="projectionUntil" type="month" readonly></label>
+        <div class="playground-inputs">
+          <label>Crecimiento global (%)<input id="forecastRate" type="number" step="any" min="-100" max="10000" value="10"></label>
+          <button class="btn" id="applyForecast">Aplicar porcentaje global</button>
+          <label>Proyección disponible hasta<input id="projectionUntil" type="month" readonly></label>
+        </div>
         <div class="actions"><button class="btn" id="discardScenario">Descartar simulación</button><button class="btn primary" id="saveScenario">Guardar proyección</button></div>
       </section>
 
