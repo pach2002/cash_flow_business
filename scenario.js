@@ -182,8 +182,29 @@ setSale = function(productId, conditionId, month, value) {
 };
 
 const previousRender = render;
+let renderedFlowKey = '';
+function currentFlowKey() {
+  return JSON.stringify({
+    model: dataKey(state),
+    playground: state === playground,
+    settings: state === playground ? projectionSettings : state.forecastSettings,
+    detailDepth,
+    expanded: [...expandedRows.entries()]
+  });
+}
 render = function() {
-  previousRender();
+  const flowView = activeView !== 'catalog' && activeView !== 'inventory';
+  if (flowView) {
+    const flowKey = currentFlowKey();
+    if (flowKey !== renderedFlowKey) {
+      previousRender();
+      renderedFlowKey = flowKey;
+    }
+  } else if (activeView === 'catalog') {
+    renderCatalog();
+  } else {
+    renderInventory();
+  }
   field('boardMode').textContent = state === playground ? 'Playground · cambios provisionales' : 'Tablero principal · guardado local';
   field('timelineSummary').textContent = `Inicio: ${monthLabel(0)} · Históricos hasta ${monthLabel(state.cutoff)} · Futuro desde ${monthLabel(state.cutoff + 1)}. Los datos se conservan en este navegador.`;
   field('playgroundControls').hidden = state !== playground;
@@ -192,11 +213,6 @@ render = function() {
   field('lockHistory').hidden = state === playground || !historicalUnlocked;
   field('projectionUntil').value = monthValue(projectionEnd(state) - 1);
   field('horizonLabel').textContent = 'Ene 2025 → ' + monthLabel(visibleMonthCount(state) - 1);
-  field('inventoryRows').innerHTML = inventoryRows().map(u => {
-    const real = realUsage(u.id);
-    return `<tr><td>${escapeHtml(u.name)}</td><td>${decimal(u.stock)}</td><td>${decimal(real)}</td><td>${decimal(u.used-real)}</td><td>${decimal(u.stock-real)}</td><td class="available-count">${decimal(u.available)}</td><td><button class="btn" data-stock-editor="${u.id}">Editar unidad</button></td></tr>`;
-  }).join('');
-  document.querySelectorAll('[data-stock-editor]').forEach(button => button.addEventListener('click', () => openUnitEditor(Number(button.dataset.stockEditor))));
   document.querySelectorAll('[data-growth-month]').forEach(input => input.addEventListener('change', () => {
     const m = Number(input.dataset.growthMonth);
     const error = setMonthlyGrowth(m, input.value === '' || input.validity.badInput ? NaN : Number(input.value));

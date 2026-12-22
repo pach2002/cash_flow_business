@@ -507,8 +507,6 @@
       table.innerHTML = html;
       wrap.scrollTop = scrollTop;
       wrap.scrollLeft = scrollLeft;
-      renderCatalog();
-      renderInventory();
       document.querySelectorAll('[data-toggle-path]').forEach(btn => btn.addEventListener('click', () => {
         const path = btn.dataset.togglePath;
         expandedRows.set(path, !isExpanded(path, Number(btn.dataset.level)));

@@ -43,6 +43,7 @@
     playground = null;
     historicalUnlocked = false;
     pendingHistoricalConsent = false;
+    activeView = 'breakdown';
     originalShowView('breakdown');
     field('showPlayground').setAttribute('aria-pressed','false');
     render();
