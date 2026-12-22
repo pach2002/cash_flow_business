@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Flujo de efectivo · Demo</title>
+  <style>
+    :root {
+      --ink: #18242d;
+      --muted: #6d7a83;
+      --line: #dfe7e7;
+      --panel: #ffffff;
+      --canvas: #f5f8f7;
+      --mint: #dff2e9;
+      --mint-strong: #0f8a68;
+      --teal: #0e6d72;
+      --navy: #173c48;
+      --gold: #e9b44c;
+      --rose: #cf695f;
+      --shadow: 0 14px 34px rgba(20, 58, 61, .08);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--canvas); font: 14px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .shell { min-height: 100vh; }
+    aside { background: var(--navy); color: #e8f4f1; padding: 28px 20px; }
+    .brand { display: flex; align-items: center; gap: 11px; margin-bottom: 34px; }
+    .brand-mark { width: 34px; height: 34px; display: grid; place-items: center; color: var(--navy); background: var(--mint); border-radius: 12px; font-weight: 800; }
+    .brand strong { display: block; font-size: 15px; letter-spacing: .02em; }
+    .brand span { display: block; color: #9fc2bd; font-size: 11px; margin-top: 2px; }
+    .side-label { color: #88aaa7; text-transform: uppercase; letter-spacing: .12em; font-size: 10px; margin: 22px 9px 8px; }
+    .side-nav { display: grid; gap: 5px; }
+    .side-nav button { border: 0; color: #c7e1dc; text-align: left; padding: 11px 12px; border-radius: 9px; background: transparent; }
+    .side-nav button.active, .side-nav button:hover { color: #fff; background: rgba(222, 245, 235, .12); }
+    .side-note { margin-top: 32px; border: 1px solid rgba(223, 242, 233, .18); border-radius: 14px; padding: 14px; color: #b7d1cb; font-size: 12px; }
+    .side-note strong { display: block; color: #e8f4f1; margin-bottom: 5px; }
+    main { min-width: 0; padding: 30px 34px 54px; }
+    .topbar { display: flex; justify-content: space-between; align-items: start; gap: 20px; margin-bottom: 25px; }
+    .eyebrow { color: var(--mint-strong); font-weight: 750; font-size: 12px; letter-spacing: .09em; text-transform: uppercase; }
+    h1 { font-size: clamp(25px, 3vw, 36px); line-height: 1.08; margin: 7px 0 8px; letter-spacing: -.04em; }
+    .subtitle { color: var(--muted); margin: 0; max-width: 700px; }
+    .actions { display: flex; gap: 9px; flex-wrap: wrap; justify-content: end; }
+    .btn { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 9px; padding: 10px 13px; font-weight: 700; box-shadow: 0 3px 12px rgba(20, 58, 61, .04); }
+    .btn:hover { border-color: #a9c9c2; transform: translateY(-1px); }
+    .btn.primary { color: white; background: var(--mint-strong); border-color: var(--mint-strong); }
+    .btn.ghost { background: transparent; box-shadow: none; }
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 13px; margin-bottom: 18px; }
+    .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 15px; padding: 17px 18px; box-shadow: var(--shadow); }
+    .kpi small { display: block; color: var(--muted); font-weight: 650; margin-bottom: 9px; }
+    .kpi strong { display: block; font-size: 24px; letter-spacing: -.04em; }
+    .kpi .meta { color: var(--muted); font-size: 11px; margin-top: 5px; }
+    .accent-green { color: var(--mint-strong); }
+    .accent-gold { color: #b27812; }
+    .accent-teal { color: var(--teal); }
+    .workspace { min-width: 0; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 15px; box-shadow: var(--shadow); overflow: hidden; }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 15px; padding: 18px 20px; border-bottom: 1px solid var(--line); }
+    .panel-head h2 { font-size: 16px; margin: 0; letter-spacing: -.02em; }
+    .panel-head p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .head-tools { display: flex; gap: 8px; align-items: center; }
+    .select { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 8px 9px; color: var(--ink); }
+    .table-wrap { overflow: auto; max-height: calc(100vh - 250px); min-height: 320px; }
+    table { border-collapse: separate; border-spacing: 0; min-width: 1050px; width: 100%; }
+    th, td { border-right: 1px solid #edf1f0; border-bottom: 1px solid #edf1f0; padding: 8px 10px; text-align: right; white-space: nowrap; }
+    th { position: sticky; top: 0; z-index: 3; background: #f7faf9; color: var(--muted); font-size: 11px; font-weight: 750; }
+    th:first-child, td:first-child { position: sticky; left: 0; z-index: 2; text-align: left; width: 400px; min-width: 400px; max-width: 400px; }
+    th:first-child { z-index: 4; background: #f7faf9; }
+    td:first-child { background: #fff; }
+    tr.product-row td { background: #ecf7f1 !important; color: var(--navy); font-weight: 800; border-top: 1px solid #cee7db; }
+    tr.condition-row td { background: #f8fbfa !important; color: #31535a; font-weight: 750; }
+    tr.metric-row td:first-child { padding-left: 36px; color: var(--muted); font-weight: 600; }
+    tr.metric-row td { color: #44545a; }
+    tr.metric-row.sales-row td { color: var(--teal); font-weight: 750; }
+    tr.metric-row.total-row td { font-weight: 800; color: var(--ink); background: #fcfdfd; }
+    tr.metric-row.final-row td { color: var(--mint-strong); font-weight: 800; background: #f3fbf7; }
+    .row-toggle { border: 0; background: transparent; color: inherit; padding: 0 6px 0 0; font-weight: 900; }
+    .condition-name { display: inline-flex; align-items: center; gap: 7px; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+    .product-meta { color: #5a777a; font-size: 11px; font-weight: 600; margin-left: 7px; }
+    .money { font-variant-numeric: tabular-nums; }
+    .sales-input { width: 58px; border: 1px solid #b9d7cd; border-radius: 6px; padding: 5px 6px; text-align: right; color: var(--teal); background: #f7fffb; }
+    .sales-input:focus { outline: 2px solid #b5e3d0; border-color: var(--mint-strong); }
+    .legend { display: flex; gap: 15px; flex-wrap: wrap; padding: 12px 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+    .side-stack { display: grid; gap: 18px; }
+    .config-list { padding: 8px 12px 14px; }
+    .config-product { padding: 11px 8px 5px; }
+    .config-product + .config-product { border-top: 1px solid var(--line); margin-top: 7px; }
+    .config-product h3 { font-size: 13px; margin: 0 0 2px; }
+    .config-product p { margin: 0 0 8px; color: var(--muted); font-size: 11px; }
+    .config-condition { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 8px 9px; background: #f6faf8; border-radius: 8px; margin-top: 5px; font-size: 11px; }
+    .tag { color: var(--teal); font-weight: 750; }
+    .small-btn { border: 0; color: var(--mint-strong); background: transparent; padding: 3px 0; font-size: 11px; font-weight: 750; }
+    .formula { padding: 17px 19px; }
+    .formula h3 { margin: 0 0 11px; font-size: 13px; }
+    .formula p { color: var(--muted); font-size: 12px; margin: 8px 0; }
+    code { color: var(--teal); background: #edf8f3; border-radius: 5px; padding: 2px 5px; font-size: 11px; }
+    .notice { margin: 15px 20px 18px; padding: 11px 12px; background: #fff8e8; border: 1px solid #f2dfae; color: #7b5b1d; border-radius: 9px; font-size: 11px; }
+    .empty { padding: 30px; color: var(--muted); text-align: center; }
+    .edit-condition { margin-left: 12px; border: 1px solid #b9d7cd; border-radius: 6px; padding: 4px 9px; color: var(--teal); background: white; }
+    .condition-summary { display: block; white-space: normal; max-width: 390px; margin: 4px 0 0 18px; color: var(--muted); font-size: 11px; font-weight: 500; }
+    dialog { border: 1px solid var(--line); border-radius: 16px; padding: 25px; width: min(640px, calc(100vw - 28px)); max-height: 90vh; color: var(--ink); box-shadow: var(--shadow); }
+    dialog::backdrop { background: rgb(20 40 45 / 45%); }
+    dialog h2 { margin: 0 0 8px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0; }
+    .form-grid label { display: grid; gap: 6px; font-size: 12px; font-weight: 650; }
+    .form-grid input, .form-grid select { width: 100%; padding: 10px; border: 1px solid #b9cfc8; border-radius: 7px; background: white; color: var(--ink); }
+    .preview { background: #edf8f3; padding: 12px; border-radius: 8px; margin-bottom: 20px; font-size: 12px; }
+    #formError { color: #a12f25; }
+    [hidden] { display: none !important; }
+    .view-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+    .view-nav button[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: white; }
+    .catalog-intro { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: 24px 0 18px; }
+    .catalog-intro h2 { margin: 0 0 5px; font-size: 20px; }
+    .catalog-products { display: grid; gap: 20px; }
+    .catalog-product .panel-head { background: #f0f8f4; flex-wrap: wrap; }
+    .catalog-product h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+    .catalog-product .panel-head p { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .catalog-scroll { overflow-x: auto; }
+    .catalog-table { min-width: 900px; }
+    .catalog-table th { position: static; }
+    .catalog-table th:first-child, .catalog-table td:first-child { width: 200px; min-width: 200px; max-width: 250px; white-space: normal; overflow-wrap: anywhere; }
+    .catalog-table td { padding: 14px 12px; vertical-align: middle; }
+    .catalog-table small { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }
+    .catalog-table td:first-child { font-weight: 650; }
+    .catalog-count { color: var(--muted); font-size: 12px; }
+    #productError { color: #a12f25; }
+    .error-message { color: #a12f25; white-space: pre-line; }
+    #salesError:not(:empty) { margin: 0; padding: 12px 20px; background: #fff1ee; border-bottom: 1px solid #f3cec7; }
+    .composition-fields { border: 1px solid var(--line); border-radius: 10px; margin: 16px 0; padding: 16px; }
+    .composition-fields legend { font-weight: 700; padding: 0 5px; }
+    .composition-grid { display: grid; gap: 12px; max-height: 260px; overflow: auto; margin-top: 14px; }
+    .composition-entry { display: flex; justify-content: space-between; gap: 16px; align-items: center; }
+    .composition-entry input { width: 100px; padding: 8px; border: 1px solid #b9cfc8; border-radius: 7px; }
+    .composition-entry small { display: block; color: var(--muted); }
+    .inventory-table { min-width: 650px; }
+    .available-count { color: var(--mint-strong); font-weight: 750; }
+    .scenario-bar { margin: 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: white; }
+    .scenario-bar label { display: inline-flex; flex-direction: column; gap: 5px; font-size: 12px; margin: 6px 12px 6px 0; }
+    .scenario-bar input, .scenario-bar select { border: 1px solid #b9cfc8; border-radius: 7px; padding: 8px; max-width: 230px; }
+    .scenario-bar p { margin: 8px 0; }
+    #playgroundControls { background: #fff9eb; border-color: #e5cc8f; }
+    #appNotice:not(:empty) { padding: 12px; background: #eaf4f1; border-radius: 8px; white-space: pre-line; }
+    .month-kind { display: block; font-weight: 500; margin-top: 4px; }
+    .history-cell { background: #f0f2f3 !important; }
+    .forecast-cell { background: #fffaf0 !important; }
+    .timeline-scope { display: block; margin: 10px 0; }
+    .growth-control { display: flex; align-items: center; justify-content: flex-end; gap: 4px; height: 36px; margin-bottom: 8px; color: var(--teal); }
+    .monthly-growth { width: 76px; border: 1px solid #b6cfc5; border-radius: 6px; padding: 6px; text-align: right; color: var(--teal); background: white; }
+    .monthly-growth:focus { outline: 2px solid #9bcfba; }
+    .growth-heading { height: 36px; margin-bottom: 8px; display: flex; align-items: center; color: var(--teal); }
+    .head-tools { flex-wrap: wrap; justify-content: flex-end; }
+    .hierarchy-row td { background: white; font-variant-numeric: tabular-nums; }
+    .hierarchy-row td:first-child { padding-left: calc(12px + var(--depth) * 18px); white-space: normal; }
+    .tree-toggle { border: 0; background: transparent; color: inherit; padding: 3px 0; text-align: left; font-weight: inherit; }
+    .tree-toggle span { display: inline-block; width: 14px; color: var(--teal); }
+    .tree-toggle:hover { color: var(--mint-strong); }
+    .tree-toggle:focus-visible, .edit-condition:focus-visible { outline: 2px solid var(--mint-strong); outline-offset: 3px; }
+    .concept-row td { background: #dff2e9; color: var(--navy); font-weight: 800; border-top: 14px solid white; border-bottom: 1px solid #bbd9cd; }
+    tbody:first-of-type .concept-row td { border-top-width: 0; }
+    .product-group td { background: #f2f8f5; font-weight: 750; }
+    .hierarchy-row[data-level="2"] td { background: #f9fbfa; font-weight: 700; }
+    .hierarchy-row[data-level="3"] td { font-weight: 600; }
+    .hierarchy-row[data-level="4"] td { color: #496068; }
+    .leaf-row td { background: #fcfefd; font-size: 12px; }
+    .leaf-label { color: var(--muted); }
+    .section-total td { background: #eaf5f0; font-weight: 800; border-top: 1px solid #bddbce; }
+    .final-section td { background: #d4ede1; color: #076447; }
+    .sales-row td { color: var(--teal); }
+    .hierarchy-row .edit-condition { font-size: 11px; padding: 3px 7px; margin-left: 8px; }
+    @media (max-width: 720px) { th:first-child, td:first-child { width: 260px; min-width: 260px; max-width: 260px; } }
+    @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } .panel-head { flex-wrap: wrap; } }
+    @media (max-width: 1050px) { .shell { grid-template-columns: 1fr; } aside { display: none; } .workspace { grid-template-columns: 1fr; } }
+    @media (max-width: 720px) { main { padding: 22px 14px 42px; } .topbar { display: block; } .actions { justify-content: start; margin-top: 16px; } .kpis { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+
+    <main>
+      <div class="topbar">
+        <div>
+          <div class="eyebrow">Modelo de ventas · versión 0.5</div>
+          <h1>Flujo de efectivo mensual</h1>
+          <p class="subtitle">Edita las condiciones de venta y captura los contratos de cada mes para recalcular el desglose.</p>
+        </div>
+        <div class="actions">
+          <button class="btn" id="addProduct">＋ Producto</button>
+          <button class="btn primary" id="addCondition">＋ Condición</button>
+        </div>
+      </div>
+
+      <nav class="view-nav" aria-label="Vistas de la herramienta">
+        <button class="btn" id="showBreakdown" aria-pressed="true" aria-controls="breakdownView">Desglose mensual</button>
+        <button class="btn" id="showCatalog" aria-pressed="false" aria-controls="catalogView">Productos y condiciones</button>
+        <button class="btn" id="showInventory" aria-pressed="false" aria-controls="inventoryView">Unidades e inventario</button>
+        <button class="btn" id="showPlayground" aria-pressed="false" aria-controls="breakdownView">Playground de proyección</button>
+      </nav>
+      <p id="appNotice" role="status" aria-live="polite"></p>
+      <div class="scenario-bar" id="timelineBar">
+        <strong id="boardMode">Tablero principal · guardado local</strong>
+        <p id="timelineSummary" class="subtitle"></p>
+        <button class="btn" id="openScenario">Abrir playground</button>
+        <button class="btn" id="unlockHistory">Corregir históricos…</button>
+        <button class="btn" id="lockHistory" hidden>Terminar corrección</button>
+        <button class="btn" id="configureDates">Ver fechas del escenario</button>
+      </div>
+      <section class="scenario-bar" id="playgroundControls" hidden aria-label="Controles de proyección">
+        <strong>Simulación provisional</strong>
+        <p>Los históricos son referencia. Los cambios futuros se publican en el tablero principal solo al guardar.</p>
+        <label>Crecimiento global (%)<input id="forecastRate" type="number" step="any" min="-100" max="10000" value="10"></label>
+        <button class="btn" id="applyForecast">Aplicar porcentaje global</button>
+        <br>
+        <label>Proyectar ventas hasta<input id="projectionUntil" type="month"></label>
+        <button class="btn" id="extendProjection">Agregar 12 meses</button>
+        <p class="subtitle">Amplía el periodo para registrar más ventas o aprovechar stock adicional. La tabla muestra también los cobros y rentas posteriores a la última venta.</p>
+        <p class="subtitle">Llena todas las casillas futuras con este porcentaje y recalcula todas las condiciones. Puedes ajustar cualquier casilla sobre el mes: se recalcula desde ese mes en adelante. Aplicar de nuevo el global reemplaza los porcentajes personalizados.</p>
+        <p class="subtitle">El incremento se distribuye según la participación de cada condición en las ventas del mes anterior. Si el stock limita la proyección, se reduce proporcionalmente para mantener esa distribución.</p>
+        <div class="actions"><button class="btn" id="discardScenario">Descartar simulación</button><button class="btn primary" id="saveScenario">Guardar proyección</button></div>
+      </section>
+
+      <div class="workspace" id="breakdownView">
+        <section class="panel">
+          <div class="panel-head">
+            <div><h2>Desglose por concepto</h2><p>Producto → precio → enganche → financiamiento → renta garantizada.<br>Cada agrupación muestra su subtotal. Expande hasta RG para capturar ventas.</p></div>
+            <div class="head-tools">
+              <label for="detailLevel" class="subtitle">Mostrar hasta</label>
+              <select class="select" id="detailLevel">
+                <option value="0">Totales por concepto</option>
+                <option value="1">Producto</option>
+                <option value="2">Precio</option>
+                <option value="3">Enganche</option>
+                <option value="4" selected>Financiamiento</option>
+                <option value="5">RG / captura de ventas</option>
+              </select>
+              <span class="subtitle" id="horizonLabel"></span>
+            </div>
+          </div>
+          <p id="salesError" class="error-message" role="alert"></p>
+          <div class="table-wrap"><table id="flowTable"></table></div>
+          <div class="legend"><span><i style="background:#dff2e9"></i> Conceptos y totales</span><span>▸ Expandir un nivel · ▾ Contraer</span><span><i style="background:#f7fffb;border:1px solid #b9d7cd"></i> Contratos editables en Ventas → RG</span></div>
+        </section>
+
+      </div>
+      <section id="catalogView" hidden aria-labelledby="catalogTitle">
+        <div class="catalog-intro">
+          <div><h2 id="catalogTitle">Productos y condiciones de contrato</h2><p class="subtitle">Revisa las configuraciones actuales, cambia sus nombres y agrega nuevas combinaciones.</p></div>
+          <span class="catalog-count" id="catalogCount"></span>
+        </div>
+        <div class="catalog-products" id="catalogProducts"></div>
+      </section>
+      <section id="inventoryView" hidden aria-labelledby="inventoryTitle">
+        <div class="catalog-intro">
+          <div><h2 id="inventoryTitle">Unidades e inventario</h2><p class="subtitle">Stock compartido entre todos los productos y condiciones. El consumo incluye todos los meses registrados, incluso los que no están visibles.</p></div>
+          <button class="btn primary" id="addUnit">＋ Tipo de unidad</button>
+        </div>
+        <div class="panel catalog-scroll">
+          <table class="catalog-table inventory-table" aria-label="Inventario por destino">
+            <thead><tr><th scope="col">Destino / tipo de unidad</th><th scope="col">Stock total</th><th scope="col">Utilizadas en ventas</th><th scope="col">Disponibles</th><th scope="col">Acciones</th></tr></thead>
+            <tbody id="inventoryRows"></tbody>
+          </table>
+        </div>
+        <p class="subtitle" style="margin-top:14px">Crear un producto no reserva stock. Cada contrato vendido utiliza las fracciones de su composición. Reducir las ventas libera esas fracciones.</p>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="productDialog" aria-labelledby="productEditorTitle">
+    <form id="productForm">
+      <h2 id="productEditorTitle">Crear producto</h2>
+      <p class="subtitle">Define el nombre y la composición que identificarán al producto en el catálogo y el desglose.</p>
+      <div class="form-grid">
+        <label>Nombre del producto<input id="productName" required maxlength="80" placeholder="Ej. Solo Tulum"></label>
+      </div>
+      <fieldset class="composition-fields">
+        <legend>Fracciones por contrato</legend>
+        <p class="subtitle">Indica cuántas fracciones de cada destino incluye una venta. Usa 0 para excluir un destino.</p>
+        <div id="productComposition" class="composition-grid"></div>
+      </fieldset>
+      <p class="subtitle">La composición se aplica a todas las ventas de este producto. Para otra combinación, puedes crear un producto nuevo.</p>
+      <p id="productError" role="alert"></p>
+      <div class="actions"><button class="btn" type="button" id="cancelProduct">Cancelar</button><button class="btn primary" type="submit">Guardar producto</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="unitDialog" aria-labelledby="unitEditorTitle">
+    <form id="unitForm">
+      <h2 id="unitEditorTitle">Agregar tipo de unidad</h2>
+      <p class="subtitle">El stock total incluye las fracciones ya utilizadas y las que siguen disponibles.</p>
+      <div class="form-grid">
+        <label>Nombre del destino / unidad<input id="unitName" required maxlength="80" placeholder="Ej. Cancún"></label>
+        <label>Stock total de fracciones<input id="unitStock" type="number" min="0" step="1" required></label>
+      </div>
+      <div class="preview" id="unitUsage"></div>
+      <p id="unitError" class="error-message" role="alert"></p>
+      <div class="actions"><button class="btn" type="button" id="cancelUnit">Cancelar</button><button class="btn primary" type="submit">Guardar unidad</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="conditionDialog" aria-labelledby="editorTitle">
+    <form id="conditionForm">
+      <h2 id="editorTitle">Editar condición</h2>
+      <p class="subtitle">Los cambios se aplican a todas las ventas registradas bajo esta condición. Para condiciones distintas en meses futuros, agrega otra condición.</p>
+      <div class="form-grid">
+        <label>Producto<select id="conditionProduct" required></select></label>
+        <label>Nombre de la condición<input id="conditionName" required maxlength="80"></label>
+        <label>Precio por contrato ($)<input id="conditionPrice" type="number" min="0.01" step="0.01" required></label>
+        <label>Enganche (%)<input id="conditionDown" type="number" min="0" max="100" step="any" required></label>
+        <label>Meses de financiamiento<input id="conditionTerms" type="number" min="1" max="48" step="1" required></label>
+        <label>Tipo de renta garantizada<select id="conditionRgType"><option value="fixed">Monto fijo mensual</option><option value="percent">Porcentaje anual del precio</option></select></label>
+        <label><span id="rgValueLabel">Renta mensual por contrato ($)</span><input id="conditionRgValue" type="number" min="0" step="any" required></label>
+        <label>Meses de renta garantizada<input id="conditionRgMonths" type="number" min="1" step="1" required></label>
+      </div>
+      <div class="preview" id="conditionPreview" aria-live="polite"></div>
+      <p id="formError" role="alert"></p>
+      <div class="actions"><button class="btn" type="button" id="cancelCondition">Cancelar</button><button class="btn primary" type="submit">Guardar condición</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="historyDialog" aria-labelledby="historyTitle">
+    <h2 id="historyTitle">Corrección de registros históricos</h2>
+    <p>Corregir ventas reales modifica el inventario, los cobros y las rentas. Si corriges los términos de una condición o la composición de un producto con ventas, se recalcularán todos sus registros asociados, históricos y proyectados. Para ofrecer términos diferentes, crea otra condición o producto. Los cambios se conservan al guardar el tablero principal.</p>
+    <label><input type="checkbox" id="historyConsent"> Entiendo el impacto y quiero habilitar la corrección de históricos.</label>
+    <div class="actions" style="margin-top:20px"><button class="btn" id="cancelHistory">Cancelar</button><button class="btn primary" id="acceptHistory">Habilitar corrección</button></div>
+  </dialog>
+  <dialog id="datesDialog" aria-labelledby="datesTitle">
+    <form id="datesForm">
+      <h2 id="datesTitle">Fechas de referencia de la demo</h2>
+      <p>El inicio permanece fijo para conservar las fechas de los registros. Ampliar o reducir la vista no elimina datos.</p>
+      <div class="form-grid">
+        <label>Inicio del modelo<input type="month" id="modelStart" readonly></label>
+        <label>Históricos hasta<input type="month" id="modelCutoff" readonly></label>
+      </div>
+      <p class="subtitle">El corte no avanza automáticamente. Para moverlo, primero corrige y verifica las ventas reales con la edición histórica habilitada. Ninguna proyección se convierte automáticamente en real.</p>
+      <p id="datesError" class="error-message"></p>
+      <div class="actions"><button class="btn" type="button" id="cancelDates">Cerrar</button></div>
+    </form>
+  </dialog>
+  <script>
+    const money = value => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value || 0);
+    const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    const number = value => new Intl.NumberFormat('es-MX', { maximumFractionDigits: 6 }).format(value || 0);
+    const pct = value => `${Number(value).toLocaleString('es-MX', { maximumFractionDigits: 2 })}%`;
+    let state = {
+      monthCount: 12,
+      nextIds: 10,
+      units: [
+        { id: 1, name: 'Tulum', stock: 1040 },
+        { id: 2, name: 'Playa', stock: 208 }
+      ],
+      products: [
+        {
+          id: 2, name: 'Solo Tulum', composition: [{ unitId: 1, quantity: 1 }], open: true,
+          conditions: [
+            { id: 3, name: 'Condición 1', price: 375000, down: 30, terms: 12, rgType: 'fixed', rgValue: 4500, rgMonths: 12, sales: [0,1,0,0,0,0,0,0,0,0,0,0] },
+            { id: 6, name: 'Condición 2', price: 375000, down: 30, terms: 24, rgType: 'fixed', rgValue: 4500, rgMonths: 24, sales: [] },
+            { id: 7, name: 'Condición 3', price: 375000, down: 60, terms: 12, rgType: 'fixed', rgValue: 4500, rgMonths: 12, sales: [] },
+            { id: 4, name: 'Condición 4', price: 375000, down: 60, terms: 24, rgType: 'fixed', rgValue: 4500, rgMonths: 24, sales: [0,1,0,0,0,0,0,0,0,0,0,0] },
+            { id: 5, name: 'Condición 5', price: 375000, down: 100, terms: 0, rgType: 'fixed', rgValue: 4500, rgMonths: 12, sales: [7,0,0,0,0,0,0,0,0,0,0,0] }
+          ]
+        }
+      ]
+    };
+
+    function contractsSold(product) {
+      return product.conditions.reduce((total, c) => total + c.sales.reduce((sum, value) => sum + (Number(value) || 0), 0), 0);
+    }
+    function inventoryRows(products = state.products, units = state.units) {
+      return units.map(unit => {
+        const used = products.reduce((total, p) => total + contractsSold(p) *
+          p.composition.filter(part => part.unitId === unit.id).reduce((sum, part) => sum + part.quantity, 0), 0);
+        return { ...unit, used, available: unit.stock - used };
+      });
+    }
+    function validateInventory(products = state.products, units = state.units) {
+      for (const unit of units) {
+        if (!Number.isSafeInteger(unit.stock) || unit.stock < 0) return 'El stock debe ser un número entero no negativo.';
+      }
+      for (const p of products) {
+        if (!p.composition.length) return 'Selecciona al menos un destino con una cantidad mayor que cero.';
+        const seen = new Set();
+        for (const part of p.composition) {
+          if (!units.some(u => u.id === part.unitId) || seen.has(part.unitId) ||
+              !Number.isSafeInteger(part.quantity) || part.quantity < 1) return 'La composición debe incluir destinos válidos y cantidades enteras positivas.';
+          seen.add(part.unitId);
+        }
+        if (p.conditions.some(c => c.sales.some(value => !Number.isSafeInteger(value) || value < 0)) ||
+            !Number.isSafeInteger(contractsSold(p))) return 'Las ventas deben ser cantidades enteras no negativas.';
+      }
+      const exceeded = inventoryRows(products, units).filter(u => !Number.isSafeInteger(u.used) || u.used > u.stock);
+      return exceeded.map(u => `${u.name}: se requieren ${number(u.used)} fracciones y el stock total es ${number(u.stock)}. Exceso: ${number(u.used - u.stock)}.`).join('\n');
+    }
+    function compositionLabel(product) {
+      return product.composition.map(part => `${part.quantity} ${state.units.find(u => u.id === part.unitId).name}`).join(' + ');
+    }
+    function additionalContracts(product) {
+      const inventory = inventoryRows();
+      return Math.min(...product.composition.map(part => Math.floor(inventory.find(u => u.id === part.unitId).available / part.quantity)));
+    }
+    function setSale(productId, conditionId, month, value) {
+      if (!Number.isSafeInteger(value) || value < 0) return 'Captura una cantidad entera de contratos, igual o mayor que cero.';
+      const p = state.products.find(p => p.id === productId);
+      const c = p.conditions.find(c => c.id === conditionId);
+      const sales = Array.from({length: Math.max(c.sales.length, month + 1)}, (_, i) => i === month ? value : (c.sales[i] || 0));
+      const updated = { ...p, conditions: p.conditions.map(item => item.id === conditionId ? { ...item, sales } : item) };
+      const error = validateInventory(state.products.map(item => item.id === productId ? updated : item));
+      if (error) return error;
+      c.sales = sales;
+      return '';
+    }
+
+    function calcCondition(c, months = state.monthCount) {
+      const out = { sales: [], real: [], down: [], financed: [], collection: [], rg: [], cash: [], final: [] };
+      for (let t = 0; t < months; t++) {
+        const sales = Number(c.sales[t] || 0);
+        const real = sales * c.price;
+        const down = real * c.down / 100;
+        const financed = real - down;
+        let collection = 0, rg = 0;
+        for (let s = 0; s < months; s++) {
+          const cohortSales = Number(c.sales[s] || 0);
+          const age = t - s;
+          const financedCohort = cohortSales * c.price * (1 - c.down / 100);
+          if (age > 0 && age <= Number(c.terms)) collection += c.terms ? financedCohort / c.terms : 0;
+          const rgPerUnit = c.rgType === 'fixed' ? Number(c.rgValue) : c.price * Number(c.rgValue) / 100 / 12;
+          if (age > 0 && age <= Number(c.rgMonths)) rg += cohortSales * rgPerUnit;
+        }
+        out.sales[t] = sales; out.real[t] = real; out.down[t] = down; out.financed[t] = financed;
+        out.collection[t] = collection; out.rg[t] = rg; out.cash[t] = down + collection; out.final[t] = down + collection - rg;
+      }
+      return out;
+    }
+
+    function sums(items, key, months) {
+      return Array.from({ length: months }, (_, i) => items.reduce((sum, c) => sum + (c[key][i] || 0), 0));
+    }
+    const metrics = [
+      { key: 'sales', label: 'Ventas' },
+      { key: 'real', label: 'Venta Real' },
+      { key: 'down', label: 'Enganches' },
+      { key: 'financed', label: 'Financiado' },
+      { key: 'collection', label: 'Cobranza Mensual' },
+      { key: 'cash', label: 'Flujo de Efectivo' },
+      { key: 'rg', label: 'Renta Garantizada' },
+      { key: 'final', label: 'Flujo de Efectivo Final' }
+    ];
+    // Presentation state is independent of sales and calculation inputs.
+    const expandedRows = new Map();
+    let detailDepth = 4;
+    const isExpanded = (path, level) => expandedRows.get(path) ?? level < detailDepth;
+    function groupConditions(conditions, fieldName) {
+      const groups = new Map();
+      conditions.forEach(c => {
+        const value = Number(c[fieldName]);
+        if (!groups.has(value)) groups.set(value, []);
+        groups.get(value).push(c);
+      });
+      return [...groups].sort(([a], [b]) => a - b);
+    }
+    function render() {
+      const months = visibleMonthCount(state);
+      const table = document.getElementById('flowTable');
+      const wrap = document.querySelector('.table-wrap');
+      const scrollTop = wrap.scrollTop;
+      const scrollLeft = wrap.scrollLeft;
+      const calculations = new Map();
+      state.products.forEach(p => p.conditions.forEach(c => calculations.set(c, calcCondition(c, months))));
+      const allConditions = state.products.flatMap(p => p.conditions);
+      let html = `<thead><tr><th scope="col"><span class="growth-heading">Crecimiento mensual</span>Concepto / producto / condición</th>${Array.from({length: months}, (_, i) => renderMonthHeading(i)).join('')}</tr></thead>`;
+
+      metrics.forEach((metric, metricIndex) => {
+        const format = metric.key === 'sales' ? number : money;
+        const totals = conditions => sums(conditions.map(c => calculations.get(c)), metric.key, months);
+        const cells = values => values.map(v => `<td class="money">${format(v)}</td>`).join('');
+        const editButton = (p, c) => `<button class="edit-condition" data-edit-condition="${p.id}-${c.id}" aria-label="Editar ${escapeHtml(c.name)}">Editar</button>`;
+        function groupRow(label, conditions, path, level, extra = '', css = '') {
+          const open = isExpanded(path, level);
+          html += `<tr class="hierarchy-row ${css}" data-level="${level}" data-path="${escapeHtml(path)}"><td style="--depth:${level}"><button class="tree-toggle" data-toggle-path="${escapeHtml(path)}" data-level="${level}" aria-expanded="${open}" aria-label="${open ? 'Contraer' : 'Expandir'} ${escapeHtml(label)}"><span aria-hidden="true">${open ? '▾' : '▸'}</span> ${escapeHtml(label)}</button>${extra}</td>${cells(totals(conditions))}</tr>`;
+          return open;
+        }
+        function leafRow(p, c) {
+          const label = `${c.name} · RG ${c.rgType === 'fixed' ? money(c.rgValue) + '/mes' : pct(c.rgValue) + ' anual'} · ${c.rgMonths} meses`;
+          const values = calculations.get(c)[metric.key];
+          const dataCells = metric.key === 'sales'
+            ? Array.from({length: months}, (_, i) => renderSaleCell(p, c, i)).join('')
+            : cells(values);
+          html += `<tr class="hierarchy-row leaf-row ${metric.key === 'sales' ? 'sales-row' : ''}" data-level="5" data-condition="${p.id}-${c.id}"><td style="--depth:5"><span class="leaf-label">${escapeHtml(label)}</span>${editButton(p, c)}</td>${dataCells}</tr>`;
+        }
+        html += `<tbody data-metric="${metric.key}">`;
+        const sectionOpen = groupRow(`${metricIndex + 1}. ${metric.label}`, allConditions, metric.key, 0, '', `concept-row ${metric.key === 'final' ? 'final-section' : ''}`);
+        if (sectionOpen) {
+          state.products.forEach(p => {
+            const productPath = `${metric.key}/p${p.id}`;
+            const extra = metric.key === 'sales' ? `<button class="edit-condition" data-add-condition="${p.id}">＋ Condición</button>` : '';
+            if (!groupRow(p.name, p.conditions, productPath, 1, extra, 'product-group')) return;
+            if (!p.conditions.length) {
+              html += `<tr><td colspan="${months + 1}" class="empty">Agrega una condición para comenzar.</td></tr>`;
+            }
+            groupConditions(p.conditions, 'price').forEach(([price, priced]) => {
+              const pricePath = `${productPath}/price${price}`;
+              if (!groupRow(`Precio: ${money(price)}`, priced, pricePath, 2)) return;
+              groupConditions(priced, 'down').forEach(([down, financed]) => {
+                const downPath = `${pricePath}/down${down}`;
+                if (!groupRow(`Enganche: ${pct(down)}`, financed, downPath, 3)) return;
+                groupConditions(financed, 'terms').forEach(([terms, conditions]) => {
+                  const termsPath = `${downPath}/terms${terms}`;
+                  const label = terms ? `Financiamiento: ${terms} meses` : 'Sin financiamiento';
+                  const extra = conditions.length === 1 ? editButton(p, conditions[0]) : '';
+                  if (groupRow(label, conditions, termsPath, 4, extra)) conditions.forEach(c => leafRow(p, c));
+                });
+              });
+            });
+          });
+          html += `<tr class="section-total ${metric.key === 'final' ? 'final-section' : ''}"><td>Total ${escapeHtml(metric.label)}</td>${cells(totals(allConditions))}</tr>`;
+        }
+        html += '</tbody>';
+      });
+      table.innerHTML = html;
+      wrap.scrollTop = scrollTop;
+      wrap.scrollLeft = scrollLeft;
+      renderCatalog();
+      renderInventory();
+      document.querySelectorAll('[data-toggle-path]').forEach(btn => btn.addEventListener('click', () => {
+        const path = btn.dataset.togglePath;
+        expandedRows.set(path, !isExpanded(path, Number(btn.dataset.level)));
+        render();
+      }));
+      document.querySelectorAll('.sales-input').forEach(input => input.addEventListener('change', e => {
+        const p = state.products.find(x => x.id == e.target.dataset.productId);
+        const c = p.conditions.find(x => x.id == e.target.dataset.conditionId);
+        const month = Number(e.target.dataset.month);
+        const error = setSale(p.id, c.id, month, e.target.validity.badInput ? NaN : Number(e.target.value));
+        field('salesError').textContent = error ? 'Venta no guardada. ' + error : '';
+        if (error) {
+          e.target.value = c.sales[month] || 0;
+          return;
+        }
+        render();
+      }));
+      document.querySelectorAll('[data-edit-condition]').forEach(btn => btn.addEventListener('click', () => {
+        const [pid, cid] = btn.dataset.editCondition.split('-').map(Number);
+        openConditionEditor(pid, cid);
+      }));
+      document.querySelectorAll('[data-add-condition]').forEach(btn => btn.addEventListener('click', () => addCondition(Number(btn.dataset.addCondition))));
+    }
+    document.getElementById('detailLevel').addEventListener('change', e => {
+      detailDepth = Number(e.target.value);
+      expandedRows.clear();
+      render();
+    });
+    function addProduct() { openProductEditor(); }
+    function addCondition(productId) {
+      openConditionEditor(productId || state.products[0].id);
+    }
+    const field = id => document.getElementById(id);
+    function showView(view) {
+      for (const [name, button] of [['catalog', 'showCatalog'], ['breakdown', 'showBreakdown'], ['inventory', 'showInventory']]) {
+        field(name + 'View').hidden = view !== name;
+        field(button).setAttribute('aria-pressed', String(view === name));
+      }
+    }
+    field('showCatalog').addEventListener('click', () => showView('catalog'));
+    field('showBreakdown').addEventListener('click', () => showView('breakdown'));
+    field('showInventory').addEventListener('click', () => showView('inventory'));
+
+    function renderInventory() {
+      field('inventoryRows').innerHTML = inventoryRows().map(unit => `<tr>
+        <td>${escapeHtml(unit.name)}</td><td>${number(unit.stock)}</td>
+        <td>${number(unit.used)}</td><td class="available-count">${number(unit.available)}</td>
+        <td><button class="btn" data-edit-unit="${unit.id}" aria-label="Editar inventario de ${escapeHtml(unit.name)}">Editar unidad</button></td>
+      </tr>`).join('');
+      document.querySelectorAll('[data-edit-unit]').forEach(btn => btn.addEventListener('click', () => openUnitEditor(Number(btn.dataset.editUnit))));
+    }
+    let editingUnitId = null;
+    function openUnitEditor(unitId = null) {
+      const unit = state.units.find(u => u.id === unitId);
+      editingUnitId = unit ? unit.id : null;
+      field('unitEditorTitle').textContent = unit ? 'Editar tipo de unidad' : 'Agregar tipo de unidad';
+      field('unitName').value = unit ? unit.name : '';
+      field('unitStock').value = unit ? unit.stock : '';
+      field('unitError').textContent = '';
+      const used = unit ? inventoryRows().find(u => u.id === unitId).used : 0;
+      field('unitUsage').textContent = `${number(used)} fracciones utilizadas en ventas. El stock total no puede ser menor que esta cantidad.`;
+      field('unitDialog').showModal();
+    }
+    field('unitForm').addEventListener('submit', event => {
+      event.preventDefault();
+      if (!field('unitForm').reportValidity()) return;
+      const name = field('unitName').value.trim();
+      const stock = Number(field('unitStock').value);
+      if (!name || field('unitStock').value === '' || !Number.isSafeInteger(stock) || stock < 0) {
+        field('unitError').textContent = 'Escribe el destino y un stock entero igual o mayor que cero.';
+        return;
+      }
+      if (state.units.some(u => u.id !== editingUnitId && u.name.localeCompare(name, 'es', { sensitivity: 'base' }) === 0)) {
+        field('unitError').textContent = 'Ya existe un tipo de unidad con ese nombre.';
+        return;
+      }
+      const existing = state.units.find(u => u.id === editingUnitId);
+      const candidate = { id: existing ? existing.id : state.nextIds, name, stock };
+      const proposed = existing ? state.units.map(u => u.id === existing.id ? candidate : u) : [...state.units, candidate];
+      const error = validateInventory(state.products, proposed);
+      if (error) { field('unitError').textContent = error; return; }
+      if (existing) Object.assign(existing, candidate);
+      else { state.nextIds++; state.units.push(candidate); }
+      field('unitDialog').close();
+      field('salesError').textContent = '';
+      render();
+    });
+    field('addUnit').addEventListener('click', () => openUnitEditor());
+    field('cancelUnit').addEventListener('click', () => field('unitDialog').close());
+
+    function renderCatalog() {
+      const count = state.products.reduce((total, p) => total + p.conditions.length, 0);
+      field('catalogCount').textContent = `${state.products.length} producto(s) · ${count} condición(es)`;
+      field('catalogProducts').innerHTML = state.products.map(p => `
+        <article class="panel catalog-product">
+          <div class="panel-head">
+            <div><h3>${escapeHtml(p.name)}</h3><p>${escapeHtml(compositionLabel(p))} por contrato · ${p.conditions.length} condición(es)</p><p>${number(contractsSold(p))} contratos registrados · Capacidad actual: ${number(additionalContracts(p))} contratos adicionales con el stock compartido.</p></div>
+            <div class="actions">
+              <button class="btn" data-edit-product="${p.id}">Editar producto</button>
+              <button class="btn primary" data-add-condition="${p.id}">＋ Condición</button>
+            </div>
+          </div>
+          ${p.conditions.length ? `<div class="catalog-scroll">
+            <table class="catalog-table" aria-label="Condiciones de ${escapeHtml(p.name)}">
+              <thead><tr><th scope="col">Condición</th><th scope="col">Precio</th><th scope="col">Enganche</th><th scope="col">Financiamiento</th><th scope="col">Renta garantizada</th><th scope="col">Duración RG</th><th scope="col">Acciones</th></tr></thead>
+              <tbody>${p.conditions.map(c => `<tr>
+                <td>${escapeHtml(c.name)}</td>
+                <td class="money">${money(c.price)}</td>
+                <td>${pct(c.down)}</td>
+                <td>${c.terms ? c.terms + ' meses' : 'Sin financiamiento'}</td>
+                <td>${c.rgType === 'fixed' ? money(c.rgValue) + '/mes<small>Monto fijo por contrato</small>' : pct(c.rgValue) + ' anual<small>Sobre el precio del contrato</small>'}</td>
+                <td>${c.rgMonths} meses</td>
+                <td><button class="btn" data-edit-condition="${p.id}-${c.id}" aria-label="Editar ${escapeHtml(c.name)} de ${escapeHtml(p.name)}">Editar condición</button></td>
+              </tr>`).join('')}</tbody>
+            </table>
+          </div>` : '<div class="empty">Este producto aún no tiene condiciones. Usa «＋ Condición» para crear la primera.</div>'}
+        </article>`).join('');
+      document.querySelectorAll('[data-edit-product]').forEach(btn => btn.addEventListener('click', () => openProductEditor(Number(btn.dataset.editProduct))));
+    }
+    let editingProductId = null;
+    function openProductEditor(productId = null) {
+      const p = state.products.find(p => p.id === productId);
+      editingProductId = p ? p.id : null;
+      field('productEditorTitle').textContent = p ? 'Editar producto' : 'Crear producto';
+      field('productName').value = p ? p.name : '';
+      const inventory = inventoryRows();
+      field('productComposition').innerHTML = inventory.map(unit => `
+        <label class="composition-entry"><span>${escapeHtml(unit.name)}<small>Stock total: ${number(unit.stock)} · Disponibles: ${number(unit.available)}</small></span>
+        <input type="number" data-composition-unit="${unit.id}" min="0" step="1" required value="${p ? (p.composition.find(part => part.unitId === unit.id)?.quantity || 0) : 0}" aria-label="Fracciones de ${escapeHtml(unit.name)} por contrato"></label>`).join('');
+      field('productError').textContent = '';
+      field('productDialog').showModal();
+    }
+    field('productForm').addEventListener('submit', event => {
+      event.preventDefault();
+      if (!field('productForm').reportValidity()) return;
+      const name = field('productName').value.trim();
+      const quantities = [...document.querySelectorAll('[data-composition-unit]')].map(input => ({ unitId: Number(input.dataset.compositionUnit), quantity: Number(input.value) }));
+      if (!name || quantities.some(part => !Number.isSafeInteger(part.quantity) || part.quantity < 0)) {
+        field('productError').textContent = 'Escribe un nombre y cantidades enteras no negativas por destino.';
+        return;
+      }
+      const composition = quantities.filter(part => part.quantity > 0);
+      const existing = state.products.find(p => p.id === editingProductId);
+      const editError = typeof validateProductEdit === 'function' ? validateProductEdit(existing, composition) : '';
+      if(editError){field('productError').textContent=editError;return;}
+      const candidate = existing ? { ...existing, name, composition } : { id: state.nextIds, name, composition, open: true, conditions: [] };
+      const proposed = existing ? state.products.map(p => p.id === existing.id ? candidate : p) : [...state.products, candidate];
+      const error = validateInventory(proposed);
+      if (error) { field('productError').textContent = error; return; }
+      if (editingProductId !== null) {
+        Object.assign(existing, { name, composition });
+      } else {
+        state.nextIds++;
+        state.products.push(candidate);
+      }
+      field('productDialog').close();
+      render();
+      showView('catalog');
+    });
+    field('cancelProduct').addEventListener('click', () => field('productDialog').close());
+    let editingCondition = null;
+    function openConditionEditor(productId, conditionId = null) {
+      const p = state.products.find(p => p.id === productId);
+      const c = p.conditions.find(c => c.id === conditionId);
+      editingCondition = c ? { productId, conditionId } : null;
+      field('editorTitle').textContent = c ? 'Editar condición' : 'Agregar condición';
+      field('conditionProduct').innerHTML = state.products.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+      field('conditionProduct').value = productId;
+      field('conditionProduct').disabled = Boolean(c);
+      const values = c || { name: 'Nueva condición', price: 500000, down: 30, terms: 24, rgType: 'fixed', rgValue: 4500, rgMonths: 24 };
+      for (const key of ['name','price','down','terms','rgType','rgValue','rgMonths']) {
+        field('condition' + key[0].toUpperCase() + key.slice(1)).value = values[key];
+      }
+      field('formError').textContent = '';
+      updateConditionPreview();
+      field('conditionDialog').showModal();
+    }
+    function updateConditionPreview() {
+      const price = Number(field('conditionPrice').value);
+      const down = Number(field('conditionDown').value);
+      const paid = down === 100;
+      const termsInput = field('conditionTerms');
+      termsInput.disabled = paid;
+      termsInput.min = paid ? '0' : '1';
+      if (paid) termsInput.value = 0;
+      else if (Number(termsInput.value) === 0) termsInput.value = 24;
+      const percent = field('conditionRgType').value === 'percent';
+      const rgInput = field('conditionRgValue');
+      rgInput.min = percent ? '5' : '0';
+      if (percent) rgInput.max = '25'; else rgInput.removeAttribute('max');
+      field('rgValueLabel').textContent = percent ? 'Renta garantizada (% anual)' : 'Renta mensual por contrato ($)';
+      const monthly = paid ? 0 : price * (1 - down / 100) / Number(termsInput.value);
+      const rg = percent ? price * Number(rgInput.value) / 100 / 12 : Number(rgInput.value);
+      field('conditionPreview').textContent = `Por contrato · Enganche: ${money(price * down / 100)} · Mensualidad: ${Number.isFinite(monthly) ? money(monthly) : '—'} · RG mensual: ${money(rg)}`;
+    }
+    field('conditionForm').addEventListener('input', updateConditionPreview);
+    field('conditionForm').addEventListener('submit', event => {
+      event.preventDefault();
+      if (handleScenarioCondition()) return;
+      if (!field('conditionForm').reportValidity()) return;
+      const values = {
+        name: field('conditionName').value.trim(),
+        price: Number(field('conditionPrice').value),
+        down: Number(field('conditionDown').value),
+        terms: Number(field('conditionDown').value) === 100 ? 0 : Number(field('conditionTerms').value),
+        rgType: field('conditionRgType').value,
+        rgValue: Number(field('conditionRgValue').value),
+        rgMonths: Number(field('conditionRgMonths').value)
+      };
+      if (!values.name) { field('formError').textContent = 'Escribe un nombre para la condición.'; return; }
+      const p = state.products.find(p => p.id === Number(field('conditionProduct').value));
+      if (editingCondition) Object.assign(p.conditions.find(c => c.id === editingCondition.conditionId), values);
+      else p.conditions.push({ ...values, id: state.nextIds++, sales: [], open: true });
+      p.open = true;
+      field('conditionDialog').close();
+      render();
+    });
+    field('cancelCondition').addEventListener('click', () => field('conditionDialog').close());
+    document.getElementById('addProduct').addEventListener('click', addProduct);
+    document.getElementById('addCondition').addEventListener('click', () => addCondition());
+  </script>
+  <script src="scenario.js"></script>
+</body>
+</html>

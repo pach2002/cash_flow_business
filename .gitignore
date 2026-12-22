@@ -1,0 +1,7 @@
+portal/config/database.local.php
+portal/storage/*
+!portal/storage/.gitkeep
+outputs/
+*.log
+node_modules/
+.DS_Store
