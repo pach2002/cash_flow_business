@@ -205,7 +205,6 @@
         <button class="btn" id="openScenario">Abrir playground</button>
         <button class="btn" id="unlockHistory">Corregir históricos…</button>
         <button class="btn" id="lockHistory" hidden>Terminar corrección</button>
-        <button class="btn" id="configureDates">Ver fechas del escenario</button>
       </div>
       <section class="scenario-bar" id="playgroundControls" hidden aria-label="Controles de proyección">
         <strong>Simulación provisional</strong>
@@ -213,11 +212,7 @@
         <label>Crecimiento global (%)<input id="forecastRate" type="number" step="any" min="-100" max="10000" value="10"></label>
         <button class="btn" id="applyForecast">Aplicar porcentaje global</button>
         <br>
-        <label>Proyectar ventas hasta<input id="projectionUntil" type="month"></label>
-        <button class="btn" id="extendProjection">Agregar 12 meses</button>
-        <p class="subtitle">Amplía el periodo para registrar más ventas o aprovechar stock adicional. La tabla muestra también los cobros y rentas posteriores a la última venta.</p>
-        <p class="subtitle">Llena todas las casillas futuras con este porcentaje y recalcula todas las condiciones. Puedes ajustar cualquier casilla sobre el mes: se recalcula desde ese mes en adelante. Aplicar de nuevo el global reemplaza los porcentajes personalizados.</p>
-        <p class="subtitle">El incremento se distribuye según la participación de cada condición en las ventas del mes anterior. Si el stock limita la proyección, se reduce proporcionalmente para mantener esa distribución.</p>
+        <label>Proyección disponible hasta<input id="projectionUntil" type="month" readonly></label>
         <div class="actions"><button class="btn" id="discardScenario">Descartar simulación</button><button class="btn primary" id="saveScenario">Guardar proyección</button></div>
       </section>
 
@@ -324,19 +319,6 @@
     <p>Corregir ventas reales modifica el inventario, los cobros y las rentas. Si corriges los términos de una condición o la composición de un producto con ventas, se recalcularán todos sus registros asociados, históricos y proyectados. Para ofrecer términos diferentes, crea otra condición o producto. Los cambios se conservan al guardar el tablero principal.</p>
     <label><input type="checkbox" id="historyConsent"> Entiendo el impacto y quiero habilitar la corrección de históricos.</label>
     <div class="actions" style="margin-top:20px"><button class="btn" id="cancelHistory">Cancelar</button><button class="btn primary" id="acceptHistory">Habilitar corrección</button></div>
-  </dialog>
-  <dialog id="datesDialog" aria-labelledby="datesTitle">
-    <form id="datesForm">
-      <h2 id="datesTitle">Fechas de referencia de la demo</h2>
-      <p>El inicio permanece fijo para conservar las fechas de los registros. Ampliar o reducir la vista no elimina datos.</p>
-      <div class="form-grid">
-        <label>Inicio del modelo<input type="month" id="modelStart" readonly></label>
-        <label>Históricos hasta<input type="month" id="modelCutoff" readonly></label>
-      </div>
-      <p class="subtitle">El corte no avanza automáticamente. Para moverlo, primero corrige y verifica las ventas reales con la edición histórica habilitada. Ninguna proyección se convierte automáticamente en real.</p>
-      <p id="datesError" class="error-message"></p>
-      <div class="actions"><button class="btn" type="button" id="cancelDates">Cerrar</button></div>
-    </form>
   </dialog>
   <script>
     const money = value => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value || 0);

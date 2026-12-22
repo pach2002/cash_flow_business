@@ -1,5 +1,8 @@
 // Saved scenario and disposable playground. No external services.
 const STORAGE_KEY = 'sofia-cashflow-stable-v3';
+// Horizonte centralizado: para ampliarlo basta cambiar estos dos valores.
+const PROJECTION_END_YEAR = 2050;
+const PROJECTION_END_MONTH = 12;
 const clone = value => JSON.parse(JSON.stringify(value));
 const FINANCIAL_FIELDS = ['price', 'down', 'terms', 'rgType', 'rgValue', 'rgMonths'];
 const financialTerms = c => Object.fromEntries(FINANCIAL_FIELDS.map(key => [key, c[key]]));
@@ -177,9 +180,7 @@ render = function() {
   field('openScenario').hidden = state === playground;
   field('unlockHistory').hidden = state === playground || historicalUnlocked;
   field('lockHistory').hidden = state === playground || !historicalUnlocked;
-  field('configureDates').hidden = state === playground;
   field('projectionUntil').value = monthValue(projectionEnd(state) - 1);
-  field('projectionUntil').min = monthValue(state.cutoff + 1);
   field('horizonLabel').textContent = 'Ene 2025 → ' + monthLabel(visibleMonthCount(state) - 1);
   field('inventoryRows').innerHTML = inventoryRows().map(u => {
     const real = realUsage(u.id);
@@ -207,6 +208,7 @@ function enterPlayground() {
   if (!playground) {
     playground = clone(mainState);
     freezeHistorical(playground);
+    playground.monthCount = projectionEnd(playground);
     baseKey = dataKey(mainState);
     const savedSettings = mainState.forecastSettings || {rate: 10};
     projectionSettings = {rate: savedSettings.rate, monthlyRates: clone(savedSettings.monthlyRates || savedSettings.overrides || {})};
@@ -227,34 +229,13 @@ field('showPlayground').addEventListener('click', enterPlayground);
 field('openScenario').addEventListener('click', enterPlayground);
 function validRate(value) { return Number.isFinite(value) && value >= -100 && value <= 10000; }
 function projectionEnd(model) {
-  let end = Math.max(model.monthCount, model.cutoff + 2);
+  const configured = (PROJECTION_END_YEAR - 2025) * 12 + PROJECTION_END_MONTH;
+  let end = Math.max(model.monthCount, configured, model.cutoff + 2);
   model.products.forEach(p => p.conditions.forEach(c => c.sales.forEach((count, m) => {
     if (count > 0) end = Math.max(end, m + 1);
   })));
   return end;
 }
-function changeProjectionEnd(value) {
-  if (state !== playground) return 'Modifica el periodo en el playground.';
-  if (!/^\d{4}-\d{2}$/.test(value)) return 'Indica un mes y un año válidos.';
-  const [year, month] = value.split('-').map(Number);
-  const index = (year - 2025) * 12 + month - 1;
-  if (month < 1 || month > 12 || index <= state.cutoff) return 'La fecha final debe ser posterior al corte histórico.';
-  const lastSale = Math.max(state.cutoff, ...state.products.flatMap(p => p.conditions.map(c => c.sales.reduce((last, count, m) => count > 0 ? m : last, -1))));
-  if (index < lastSale) return 'Hay ventas registradas después de ese mes. Ajusta esas ventas antes de reducir el periodo.';
-  playground.monthCount = index + 1;
-  for (let m = playground.cutoff + 1; m <= index; m++) projectionSettings.monthlyRates[m] ??= projectionSettings.rate;
-  render();
-  return '';
-}
-field('projectionUntil').addEventListener('change', () => {
-  const error = changeProjectionEnd(field('projectionUntil').value);
-  if (error) field('projectionUntil').value = monthValue(projectionEnd(state) - 1);
-  notifyUser(error || 'Periodo actualizado. Captura ventas o aplica el porcentaje global para proyectar los meses añadidos.');
-});
-field('extendProjection').addEventListener('click', () => {
-  const error = changeProjectionEnd(monthValue(projectionEnd(state) + 11));
-  notifyUser(error || 'Se agregaron 12 meses disponibles para proyectar. Los cobros y rentas extenderán la tabla según corresponda.');
-});
 function recalculateProjection(settings, startMonth) {
   if (state !== playground) return 'Abre el playground.';
   const candidate = clone(playground);
@@ -352,16 +333,6 @@ field('acceptHistory').addEventListener('click', () => {
   notifyUser('Corrección histórica habilitada. Las ventas reales requieren enteros y se guardan localmente. Pulsa «Terminar corrección» al finalizar.');
 });
 field('lockHistory').addEventListener('click', () => { historicalUnlocked = false; render(); notifyUser('Históricos protegidos de nuevo.'); });
-field('configureDates').addEventListener('click', () => {
-  field('modelStart').value = mainState.start; field('modelCutoff').value = monthValue(mainState.cutoff, mainState); field('datesError').textContent = ''; field('datesDialog').showModal();
-});
-field('cancelDates').addEventListener('click', () => field('datesDialog').close());
-field('datesForm').addEventListener('submit', event => {
-  event.preventDefault();
-  // Advancing a cutoff requires an actuals/reconciliation workflow, not a calendar-only conversion.
-  field('datesError').textContent = 'En esta demo el corte permanece en ' + monthValue(mainState.cutoff, mainState) + '. El cierre de nuevos meses requiere registrar sus ventas reales; no se convierten proyecciones automáticamente.';
-});
-
 // A condition owns one configuration; existing sales keep referencing it.
 const hasSales = c => c.sales.some(n => Number(n)>0);
 function mayCorrectSales() { return state===mainState && historicalUnlocked; }

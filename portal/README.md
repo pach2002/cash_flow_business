@@ -43,7 +43,7 @@ Se reinició la base con el esquema 3, sin ventas ni escenarios. Se conservan co
 
 `bin/reset-model.php --reset` respalda y reinicia exclusivamente la base configurada. Es una operación destructiva para sus datos activos; no se ejecuta durante el inicio normal. Los escenarios antiguos de formato 1 no se restauran sobre el modelo nuevo.
 
-Inicio fijo: enero de 2025. Corte histórico: noviembre de 2026. El cierre automático por fecha y el tope mensual siguen pendientes.
+Inicio fijo: enero de 2025. El playground muestra por defecto la proyección hasta diciembre de 2050; el horizonte está centralizado en `scenario.js` para ampliarlo con facilidad. Corte histórico: noviembre de 2026. El cierre automático por fecha y el tope mensual siguen pendientes.
 
 ## Pruebas
 
