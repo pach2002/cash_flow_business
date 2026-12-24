@@ -45,6 +45,8 @@ Se reinició la base con el esquema 3, sin ventas ni escenarios. Se conservan co
 
 Inicio fijo: enero de 2025. El playground muestra por defecto la proyección hasta diciembre de 2050; el horizonte está centralizado en `scenario.js` para ampliarlo con facilidad. Corte histórico: noviembre de 2026. El cierre automático por fecha y el tope mensual siguen pendientes.
 
+En producción, copia `config/database.local.example.php` como `config/database.local.php`, coloca las credenciales de DreamHost y conserva `allow_remote => true`. Ese archivo está excluido de Git. En local, la protección de acceso remoto permanece activa por defecto.
+
 ## Pruebas
 
 Desde la raíz:

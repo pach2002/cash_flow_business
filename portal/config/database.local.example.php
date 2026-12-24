@@ -1,10 +1,13 @@
 <?php
-// Copia como database.local.php si tu instalación requiere otros datos.
-// Este archivo debe permanecer fuera de public/.
+declare(strict_types=1);
+
+// Copia este archivo como database.local.php en producción y reemplaza los valores.
+// database.local.php no se versiona porque contiene credenciales.
 return [
-    'host' => '127.0.0.1',
+    'host' => 'hostname-mysql-de-dreamhost',
     'port' => 3306,
     'database' => 'flujo_ventas',
-    'username' => 'root',
-    'password' => '',
+    'username' => 'usuario_mysql',
+    'password' => 'contraseña_mysql',
+    'allow_remote' => true,
 ];

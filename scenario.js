@@ -187,6 +187,7 @@ function currentFlowKey() {
   return JSON.stringify({
     model: dataKey(state),
     playground: state === playground,
+    historicalUnlocked,
     settings: state === playground ? projectionSettings : state.forecastSettings,
     detailDepth,
     expanded: [...expandedRows.entries()]
@@ -205,20 +206,24 @@ render = function() {
   } else {
     renderInventory();
   }
-  field('boardMode').textContent = state === playground ? 'Playground · cambios provisionales' : 'Tablero principal · guardado local';
-  field('timelineSummary').textContent = `Inicio: ${monthLabel(0)} · Históricos hasta ${monthLabel(state.cutoff)} · Futuro desde ${monthLabel(state.cutoff + 1)}. Los datos se conservan en este navegador.`;
+  field('boardMode').textContent = 'Control de versión';
+  field('timelineSummary').textContent = `Inicio fijo: ${monthLabel(0)} · Históricos hasta ${monthLabel(state.cutoff)} · ${state === playground ? 'Versión provisional en edición.' : 'Versión actual del tablero.'}`;
   field('playgroundControls').hidden = state !== playground;
   field('openScenario').hidden = state === playground;
   field('unlockHistory').hidden = state === playground || historicalUnlocked;
   field('lockHistory').hidden = state === playground || !historicalUnlocked;
   field('projectionUntil').value = monthValue(projectionEnd(state) - 1);
   field('horizonLabel').textContent = 'Ene 2025 → ' + monthLabel(visibleMonthCount(state) - 1);
-  document.querySelectorAll('[data-growth-month]').forEach(input => input.addEventListener('change', () => {
-    const m = Number(input.dataset.growthMonth);
-    const error = setMonthlyGrowth(m, input.value === '' || input.validity.badInput ? NaN : Number(input.value));
-    if (error) input.value = projectionSettings.monthlyRates[m] ?? projectionSettings.rate;
-    notifyUser(error || 'Crecimiento actualizado desde ' + monthLabel(m) + '. Los porcentajes de los demás meses se conservaron.');
-  }));
+  document.querySelectorAll('[data-growth-month]').forEach(input => {
+    if (input.dataset.growthBound) return;
+    input.dataset.growthBound = 'true';
+    input.addEventListener('change', () => {
+      const m = Number(input.dataset.growthMonth);
+      const error = setMonthlyGrowth(m, input.value === '' || input.validity.badInput ? NaN : Number(input.value));
+      if (error) input.value = projectionSettings.monthlyRates[m] ?? projectionSettings.rate;
+      notifyUser(error || 'Crecimiento actualizado desde ' + monthLabel(m) + '. Los porcentajes de los demás meses se conservaron.');
+    });
+  });
   if (state !== playground && dataKey(mainState) !== persistedKey) writeModel(mainState);
 };
 const originalShowView = showView;

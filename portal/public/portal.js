@@ -5,25 +5,23 @@
   let busy = false;
   let selectedSnapshot = null;
   let pendingHistoricalConsent = false;
-  const bar = document.createElement('div');
-  bar.className = 'scenario-bar';
-  bar.innerHTML = '<strong>Base de datos · XAMPP</strong><p id="serverStatus" role="status"></p><div class="actions"><button class="btn" id="serverSnapshots">Escenarios guardados</button><button class="btn primary" id="serverSave">Guardar versión</button></div>';
-  field('timelineBar').after(bar);
+  let operationLabel = 'nueva versión';
+  field('timelineActions').insertAdjacentHTML('beforeend','<button class="btn" id="serverSnapshots">Historial de versiones</button><button class="btn primary" id="serverSave">Guardar versión</button>');
   const dialog = document.createElement('dialog');
   dialog.id = 'snapshotsDialog';
   dialog.setAttribute('aria-labelledby','snapshotTitle');
-  dialog.innerHTML = '<h2 id="snapshotTitle">Escenarios guardados</h2><p>Cada guardado conserva el estado anterior y el nuevo. Restaurar recupera toda la configuración de esa copia y conserva el estado reemplazado.</p><div id="snapshotList"></div><hr><p id="snapshotSelection">Selecciona una copia.</p><label><input type="checkbox" id="restoreConsent"> Entiendo que se reemplazarán los datos vigentes y acepto la corrección de históricos si esta copia los modifica.</label><p id="snapshotError" class="error-message" role="alert"></p><div class="actions"><button type="button" class="btn" id="closeSnapshots">Cerrar</button><button type="button" class="btn primary" id="restoreSnapshot">Restaurar copia seleccionada</button></div>';
+  dialog.innerHTML = '<h2 id="snapshotTitle">Historial de versiones</h2><p>Consulta las versiones guardadas y restaura una configuración completa cuando sea necesario.</p><div id="snapshotList"></div><hr><p id="snapshotSelection">Selecciona una versión.</p><label><input type="checkbox" id="restoreConsent"> Entiendo que se reemplazarán los datos vigentes y acepto la corrección de históricos si esta versión los modifica.</label><p id="snapshotError" class="error-message" role="alert"></p><div class="actions"><button type="button" class="btn" id="closeSnapshots">Cerrar</button><button type="button" class="btn primary" id="restoreSnapshot">Restaurar versión seleccionada</button></div>';
   document.body.appendChild(dialog);
   const coreRender = render;
   function status() {
     document.querySelectorAll('main, dialog').forEach(element => { element.inert = busy; });
     const changed = dataKey(mainState) !== savedKey;
-    field('serverStatus').textContent = busy ? 'Guardando…' : 'Revisión '+revision+' · '+(changed ? 'Hay cambios pendientes en el tablero.' : 'Tablero sincronizado con MariaDB.')+(playground ? ' Hay una simulación provisional.' : '');
+    field('serverStatus').textContent = busy ? 'Guardando '+operationLabel+'…' : 'Revisión '+revision+' · '+(changed ? 'Hay cambios pendientes.' : 'Lista para guardar una nueva versión.')+(playground ? ' Versión provisional en edición.' : '');
     field('serverSave').disabled = busy || state === playground;
     field('saveScenario').disabled = busy;
     field('restoreSnapshot').disabled = busy || selectedSnapshot === null;
-    field('boardMode').textContent = state === playground ? 'Playground · cambios provisionales' : 'Tablero principal · MariaDB';
-    field('timelineSummary').textContent = 'Inicio fijo: enero de 2025 · Históricos hasta '+monthLabel(state.cutoff)+' · Guardado en la base de datos al confirmar.';
+    field('boardMode').textContent = 'Control de versión';
+    field('timelineSummary').textContent = 'Inicio fijo: enero de 2025 · Históricos hasta '+monthLabel(state.cutoff)+' · '+(playground ? 'Editando una versión provisional.' : 'Versión actual del tablero.');
   }
   render = function() { coreRender(); status(); };
   async function api(payload = null, action = 'load') {
@@ -54,6 +52,7 @@
     if (mode === 'projection' && (dataKey(mainState) !== baseKey || dataKey(mainState) !== savedKey)) {
       notifyUser('Guarda primero los cambios del tablero y abre una simulación nueva.');return;
     }
+    operationLabel = mode === 'direct' ? 'cambio' : 'nueva versión';
     busy=true;status();
     try {
       const accepted = (mode === 'main' || mode === 'direct') && (historicalUnlocked || pendingHistoricalConsent);
@@ -64,15 +63,15 @@
       const data = await api({action:'save',model,revision,mode:direct?'main':mode,createVersion:!direct,acceptHistory:accepted,name:mode==='projection'?'Proyección del playground':direct?'Cambio directo del tablero':'Guardar versión'});
       if (direct) {
         mainState = clone(data.model); state = mainState; revision = data.revision; savedKey = dataKey(mainState); render();
-        notifyUser('Cambio guardado directamente en MariaDB.');
+        notifyUser('Cambio guardado directamente.');
       } else {
         accept(data);
-        notifyUser('Versión guardada en MariaDB. Se conservó una copia anterior y el nuevo estado.');
+        notifyUser('Nueva versión guardada. Se conservó la versión anterior y el nuevo estado.');
       }
     } catch(error) {
       if (direct && previous) { mainState = clone(previous); state = mainState; render(); }
       notifyUser(error.message + ' Tus cambios siguen en pantalla; no se guardó una versión parcial.');
-    } finally { busy=false;status(); }
+    } finally { busy=false;operationLabel='nueva versión';status(); }
   }
   window.portalSaveProjection = () => save('projection');
   window.portalSaveDirect = previous => save('direct', previous);
@@ -81,12 +80,12 @@
     if(field('historyConsent').checked)pendingHistoricalConsent=true;
   });
   field('serverSnapshots').addEventListener('click',async()=>{
-    selectedSnapshot=null;field('snapshotSelection').textContent='Selecciona una copia.';
+    selectedSnapshot=null;field('snapshotSelection').textContent='Selecciona una versión.';
     field('restoreConsent').checked=false;field('snapshotError').textContent='';
     field('snapshotList').textContent='Cargando copias…';dialog.showModal();status();
     try {
       const data=await api(null,'scenarios');
-      field('snapshotList').innerHTML=data.scenarios.length?data.scenarios.map(s=>'<p><button class="btn" data-snapshot="'+Number(s.id)+'">#'+Number(s.id)+' · '+escapeHtml(s.name)+'</button> <small>'+escapeHtml(s.created_at)+' UTC</small></p>').join(''):'Todavía no hay copias. Se crearán al guardar los primeros cambios.';
+      field('snapshotList').innerHTML=data.scenarios.length?data.scenarios.map(s=>'<p><button class="btn" data-snapshot="'+Number(s.id)+'">#'+Number(s.id)+' · '+escapeHtml(s.name)+'</button> <small>'+escapeHtml(s.created_at)+' UTC</small></p>').join(''):'Todavía no hay versiones guardadas.';
       field('snapshotList').querySelectorAll('[data-snapshot]').forEach(button=>button.addEventListener('click',()=>{
         selectedSnapshot=Number(button.dataset.snapshot);
         field('snapshotSelection').textContent='Copia seleccionada: #'+selectedSnapshot;
@@ -112,5 +111,5 @@
   });
   document.querySelector('.eyebrow').textContent='Flujo de ventas · portal PHP';
   render();
-  notifyUser('Conectado a MariaDB. Los cambios de catálogo se guardan directamente; usa «Guardar versión» para crear una copia y «Guardar proyección» para publicar el playground.');
+    notifyUser('Control de versión activo. Los cambios de catálogo se guardan directamente; usa «Guardar versión» para crear una copia.');
 })();

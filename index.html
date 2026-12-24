@@ -204,11 +204,14 @@
       </nav>
       <p id="appNotice" role="status" aria-live="polite"></p>
       <div class="scenario-bar" id="timelineBar">
-        <strong id="boardMode">Tablero principal · guardado local</strong>
+        <strong id="boardMode">Control de versión</strong>
         <p id="timelineSummary" class="subtitle"></p>
-        <button class="btn" id="openScenario">Abrir playground</button>
-        <button class="btn" id="unlockHistory">Corregir históricos…</button>
-        <button class="btn" id="lockHistory" hidden>Terminar corrección</button>
+        <p id="serverStatus" role="status" class="subtitle"></p>
+        <div class="actions" id="timelineActions">
+          <button class="btn" id="openScenario">Abrir playground</button>
+          <button class="btn" id="unlockHistory">Corregir históricos…</button>
+          <button class="btn" id="lockHistory" hidden>Terminar corrección</button>
+        </div>
       </div>
       <section class="scenario-bar" id="playgroundControls" hidden aria-label="Controles de proyección">
         <strong>Simulación provisional</strong>
@@ -218,7 +221,7 @@
           <button class="btn" id="applyForecast">Aplicar porcentaje global</button>
           <label>Proyección disponible hasta<input id="projectionUntil" type="month" readonly></label>
         </div>
-        <div class="actions"><button class="btn" id="discardScenario">Descartar simulación</button><button class="btn primary" id="saveScenario">Guardar proyección</button></div>
+        <div class="actions"><button class="btn" id="discardScenario">Descartar simulación</button><button class="btn primary" id="saveScenario">Guardar versión</button></div>
       </section>
 
       <div class="workspace" id="breakdownView">
@@ -644,9 +647,14 @@
             </table>
           </div>` : '<div class="empty">Este producto aún no tiene condiciones. Usa «＋ Condición» para crear la primera.</div>'}
         </article>`).join('');
-      document.querySelectorAll('[data-edit-product]').forEach(btn => btn.addEventListener('click', () => openProductEditor(Number(btn.dataset.editProduct))));
-      document.querySelectorAll('[data-delete-product]').forEach(btn => btn.addEventListener('click', () => deleteProduct(Number(btn.dataset.deleteProduct))));
-      document.querySelectorAll('[data-delete-condition]').forEach(btn => btn.addEventListener('click', () => {
+      field('catalogProducts').querySelectorAll('[data-edit-product]').forEach(btn => btn.addEventListener('click', () => openProductEditor(Number(btn.dataset.editProduct))));
+      field('catalogProducts').querySelectorAll('[data-delete-product]').forEach(btn => btn.addEventListener('click', () => deleteProduct(Number(btn.dataset.deleteProduct))));
+      field('catalogProducts').querySelectorAll('[data-edit-condition]').forEach(btn => btn.addEventListener('click', () => {
+        const [pid, cid] = btn.dataset.editCondition.split('-').map(Number);
+        openConditionEditor(pid, cid);
+      }));
+      field('catalogProducts').querySelectorAll('[data-add-condition]').forEach(btn => btn.addEventListener('click', () => addCondition(Number(btn.dataset.addCondition))));
+      field('catalogProducts').querySelectorAll('[data-delete-condition]').forEach(btn => btn.addEventListener('click', () => {
         const [pid, cid] = btn.dataset.deleteCondition.split('-').map(Number);
         deleteCondition(pid, cid);
       }));

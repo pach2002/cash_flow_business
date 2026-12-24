@@ -7,6 +7,7 @@ $config = [
     'database' => getenv('FLUJO_DB_NAME') ?: 'flujo_ventas',
     'username' => getenv('FLUJO_DB_USER') ?: 'root',
     'password' => getenv('FLUJO_DB_PASSWORD') !== false ? getenv('FLUJO_DB_PASSWORD') : '',
+    'allow_remote' => filter_var(getenv('FLUJO_ALLOW_REMOTE') ?: 'false', FILTER_VALIDATE_BOOLEAN),
 ];
 $local = __DIR__ . '/database.local.php';
 if (is_file($local)) {
