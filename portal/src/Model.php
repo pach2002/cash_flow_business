@@ -4,8 +4,8 @@ namespace Flujo;
 
 final class Model
 {
-    public const FORMAT = 2;
-    public const CALCULATION = 'cashflow-1';
+    public const FORMAT = 3;
+    public const CALCULATION = 'cashflow-2-final-payment';
     public static function fail(string $message): never { throw new \DomainException($message); }
     public static function integer(mixed $value, int $min, int $max, string $label): int
     {
@@ -32,11 +32,14 @@ final class Model
             'price'=>self::decimal($c['price']??null,0.01,1e10,2,'Precio'),
             'down'=>self::decimal($c['down']??null,0,100,6,'Enganche'),
             'terms'=>self::integer($c['terms']??null,0,48,'Financiamiento'),
+            'finalPayment'=>self::decimal($c['finalPayment']??0,0,1e10,2,'Última mensualidad'),
             'rgType'=>$type,
             'rgValue'=>self::decimal($c['rgValue']??null,$type==='percent'?5:0,$type==='percent'?25:1e10,6,'Renta'),
             'rgMonths'=>self::integer($c['rgMonths']??null,1,1200,'Duración de renta'),
         ];
         if (($t['down']==100 && $t['terms']!==0) || ($t['down']<100 && $t['terms']===0)) self::fail('El plazo no corresponde al enganche.');
+        $financed=$t['price']*(1-$t['down']/100);
+        if(($t['down']===100.0 && $t['finalPayment']>0) || $t['finalPayment']>$financed) self::fail('La última mensualidad debe ser cero con enganche del 100% y no puede superar el saldo financiado.');
         return $t;
     }
     public static function composition(array $parts, array $units): array
@@ -159,7 +162,12 @@ final class Model
             $t=$c['monthTerms'][$m]??self::terms($c);
             $real=$count*$t['price'];$down=$real*$t['down']/100;
             $out['sales'][$m]+=$count;$out['real'][$m]+=$real;$out['down'][$m]+=$down;$out['financed'][$m]+=$real-$down;
-            for($i=$m+1;$i<min($months,$m+$t['terms']+1);$i++)$out['collection'][$i]+=($real-$down)/$t['terms'];
+            $financed=$real-$down;
+            if($t['terms']>0){
+                $regular=($financed-$count*$t['finalPayment'])/$t['terms'];
+                for($i=$m+1;$i<min($months,$m+$t['terms']+1);$i++)$out['collection'][$i]+=$regular;
+            }
+            if($t['finalPayment']>0 && $m+$t['terms']+1<$months)$out['collection'][$m+$t['terms']+1]+=$count*$t['finalPayment'];
             for($i=$m+1;$i<min($months,$m+$t['rgMonths']+1);$i++)$out['rg'][$i]+=$count*($t['rgType']==='fixed'?$t['rgValue']:$t['price']*$t['rgValue']/100/12);
         }
         for($i=0;$i<$months;$i++){$out['cash'][$i]=$out['down'][$i]+$out['collection'][$i];$out['final'][$i]=$out['cash'][$i]-$out['rg'][$i];}

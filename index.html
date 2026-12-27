@@ -235,8 +235,9 @@
                 <option value="1">Producto</option>
                 <option value="2">Precio</option>
                 <option value="3">Enganche</option>
-                <option value="4" selected>Financiamiento</option>
-                <option value="5">RG / captura de ventas</option>
+                <option value="4">Financiamiento</option>
+                <option value="5" selected>Última mensualidad</option>
+                <option value="6">RG / captura de ventas</option>
               </select>
               <span class="subtitle" id="horizonLabel"></span>
             </div>
@@ -312,6 +313,7 @@
         <label>Precio por contrato ($)<input id="conditionPrice" type="number" min="0.01" step="0.01" required></label>
         <label>Enganche (%)<input id="conditionDown" type="number" min="0" max="100" step="any" required></label>
         <label>Meses de financiamiento<input id="conditionTerms" type="number" min="1" max="48" step="1" required></label>
+        <label>Última mensualidad adicional ($)<input id="conditionFinalPayment" type="number" min="0" step="0.01" value="0" required><small>0 = sin pago final. Se cobra después del plazo normal.</small></label>
         <label>Tipo de renta garantizada<select id="conditionRgType"><option value="fixed">Monto fijo mensual</option><option value="percent">Porcentaje anual del precio</option></select></label>
         <label><span id="rgValueLabel">Renta mensual por contrato ($)</span><input id="conditionRgValue" type="number" min="0" step="any" required></label>
         <label>Meses de renta garantizada<input id="conditionRgMonths" type="number" min="1" step="1" required></label>
@@ -634,12 +636,13 @@
           </div>
           ${p.conditions.length ? `<div class="catalog-scroll">
             <table class="catalog-table" aria-label="Condiciones de ${escapeHtml(p.name)}">
-              <thead><tr><th scope="col">Condición</th><th scope="col">Precio</th><th scope="col">Enganche</th><th scope="col">Financiamiento</th><th scope="col">Renta garantizada</th><th scope="col">Duración RG</th><th scope="col">Acciones</th></tr></thead>
+              <thead><tr><th scope="col">Condición</th><th scope="col">Precio</th><th scope="col">Enganche</th><th scope="col">Financiamiento</th><th scope="col">Última mensualidad</th><th scope="col">Renta garantizada</th><th scope="col">Duración RG</th><th scope="col">Acciones</th></tr></thead>
               <tbody>${p.conditions.map(c => `<tr>
                 <td>${escapeHtml(c.name)}</td>
                 <td class="money">${money(c.price)}</td>
                 <td>${pct(c.down)}</td>
                 <td>${c.terms ? c.terms + ' meses' : 'Sin financiamiento'}</td>
+                <td>${money(c.finalPayment || 0)}<small>${c.finalPayment > 0 ? 'Mes ' + (c.terms + 1) : 'Sin última mensualidad'}</small></td>
                 <td>${c.rgType === 'fixed' ? money(c.rgValue) + '/mes<small>Monto fijo por contrato</small>' : pct(c.rgValue) + ' anual<small>Sobre el precio del contrato</small>'}</td>
                 <td>${c.rgMonths} meses</td>
                 <td><button class="btn" data-edit-condition="${p.id}-${c.id}" aria-label="Editar ${escapeHtml(c.name)} de ${escapeHtml(p.name)}">Editar condición</button> <button class="btn danger" data-delete-condition="${p.id}-${c.id}" aria-label="Eliminar ${escapeHtml(c.name)} de ${escapeHtml(p.name)}">Eliminar</button></td>
@@ -735,8 +738,8 @@
       field('conditionProduct').innerHTML = state.products.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
       field('conditionProduct').value = productId;
       field('conditionProduct').disabled = Boolean(c);
-      const values = c || { name: 'Nueva condición', price: 500000, down: 30, terms: 24, rgType: 'fixed', rgValue: 4500, rgMonths: 24 };
-      for (const key of ['name','price','down','terms','rgType','rgValue','rgMonths']) {
+      const values = c || { name: 'Nueva condición', price: 500000, down: 30, terms: 24, finalPayment: 0, rgType: 'fixed', rgValue: 4500, rgMonths: 24 };
+      for (const key of ['name','price','down','terms','finalPayment','rgType','rgValue','rgMonths']) {
         field('condition' + key[0].toUpperCase() + key.slice(1)).value = values[key];
       }
       field('formError').textContent = '';
@@ -752,14 +755,21 @@
       termsInput.min = paid ? '0' : '1';
       if (paid) termsInput.value = 0;
       else if (Number(termsInput.value) === 0) termsInput.value = 24;
+      const finalPaymentInput = field('conditionFinalPayment');
+      finalPaymentInput.disabled = paid;
+      if (paid) finalPaymentInput.value = '0';
+      const finalPayment = paid ? 0 : Number(finalPaymentInput.value || 0);
+      finalPaymentInput.max = String(Math.max(0, price * (1 - down / 100)));
       const percent = field('conditionRgType').value === 'percent';
       const rgInput = field('conditionRgValue');
       rgInput.min = percent ? '5' : '0';
       if (percent) rgInput.max = '25'; else rgInput.removeAttribute('max');
       field('rgValueLabel').textContent = percent ? 'Renta garantizada (% anual)' : 'Renta mensual por contrato ($)';
-      const monthly = paid ? 0 : price * (1 - down / 100) / Number(termsInput.value);
+      const financed = price * (1 - down / 100);
+      const regularBalance = financed - finalPayment;
+      const monthly = paid ? 0 : regularBalance / Number(termsInput.value);
       const rg = percent ? price * Number(rgInput.value) / 100 / 12 : Number(rgInput.value);
-      field('conditionPreview').textContent = `Por contrato · Enganche: ${money(price * down / 100)} · Mensualidad: ${Number.isFinite(monthly) ? money(monthly) : '—'} · RG mensual: ${money(rg)}`;
+      field('conditionPreview').textContent = `Por contrato · Enganche: ${money(price * down / 100)} · Saldo financiado: ${money(financed)} · Mensualidad normal: ${Number.isFinite(monthly) ? money(monthly) : '—'}${finalPayment > 0 ? ` · Mes ${Number(termsInput.value) + 1}: ${money(finalPayment)}` : ''} · RG mensual: ${money(rg)}`;
     }
     field('conditionForm').addEventListener('input', updateConditionPreview);
     field('conditionForm').addEventListener('submit', event => {
@@ -773,11 +783,17 @@
         price: Number(field('conditionPrice').value),
         down: Number(field('conditionDown').value),
         terms: Number(field('conditionDown').value) === 100 ? 0 : Number(field('conditionTerms').value),
+        finalPayment: Number(field('conditionFinalPayment').value || 0),
         rgType: field('conditionRgType').value,
         rgValue: Number(field('conditionRgValue').value),
         rgMonths: Number(field('conditionRgMonths').value)
       };
       if (!values.name) { field('formError').textContent = 'Escribe un nombre para la condición.'; return; }
+      const financed = values.price * (1 - values.down / 100);
+      if (values.finalPayment < 0 || values.finalPayment > financed || (values.down === 100 && values.finalPayment !== 0)) {
+        field('formError').textContent = 'La última mensualidad debe ser cero con enganche del 100% y no puede superar el saldo financiado.';
+        return;
+      }
       const p = state.products.find(p => p.id === Number(field('conditionProduct').value));
       if (editingCondition) Object.assign(p.conditions.find(c => c.id === editingCondition.conditionId), values);
       else p.conditions.push({ ...values, id: state.nextIds++, sales: [], open: true });

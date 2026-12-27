@@ -7,6 +7,8 @@ Para instalar la versión inicial limpia, ejecuta los archivos en este orden:
 
 Para migrar la base local actual, crea una base de datos nueva, selecciónala y ejecuta únicamente `03_current_local_full.sql`. Ese archivo contiene la estructura y los datos actuales de `flujo_ventas`, incluyendo ventas, proyecciones y versiones guardadas. No ejecutes también los archivos 01 y 02.
 
+Para actualizar una instalación existente con el campo de última mensualidad, ejecuta `04_add_final_payment.sql` dentro de la base de producción.
+
 La instalación crea la base `flujo_ventas_produccion`, sus nueve tablas y los datos iniciales del modelo 3:
 
 - 2 tipos de unidad: Tulum y Playa.

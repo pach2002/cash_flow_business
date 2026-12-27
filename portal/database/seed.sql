@@ -5,11 +5,11 @@ INSERT INTO unit_types (id, name, stock) VALUES (1, 'Tulum', 1040), (2, 'Playa',
 INSERT INTO products (id, name) VALUES (1, 'Solo Tulum');
 INSERT INTO product_units (product_id, unit_type_id, quantity) VALUES (1, 1, 1);
 INSERT INTO contract_conditions
-    (product_id, name, price, down_payment_percent, financing_months, rent_type, rent_value, rent_months)
+    (product_id, name, price, down_payment_percent, financing_months, final_payment_amount, rent_type, rent_value, rent_months)
 VALUES
-    (1, 'Condición 1', 375000, 30, 12, 'fixed', 4500, 12),
-    (1, 'Condición 2', 375000, 30, 24, 'fixed', 4500, 24),
-    (1, 'Condición 3', 375000, 60, 12, 'fixed', 4500, 12),
-    (1, 'Condición 4', 375000, 60, 24, 'fixed', 4500, 24),
-    (1, 'Condición 5', 375000, 100, 0, 'fixed', 4500, 12);
+    (1, 'Condición 1', 375000, 30, 12, 0, 'fixed', 4500, 12),
+    (1, 'Condición 2', 375000, 30, 24, 0, 'fixed', 4500, 24),
+    (1, 'Condición 3', 375000, 60, 12, 0, 'fixed', 4500, 12),
+    (1, 'Condición 4', 375000, 60, 24, 0, 'fixed', 4500, 24),
+    (1, 'Condición 5', 375000, 100, 0, 0, 'fixed', 4500, 12);
 INSERT INTO schema_versions (version) VALUES (3);

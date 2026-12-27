@@ -55,6 +55,7 @@ CREATE TABLE contract_conditions (
     price DECIMAL(18,2) NOT NULL,
     down_payment_percent DECIMAL(9,6) NOT NULL,
     financing_months SMALLINT UNSIGNED NOT NULL,
+    final_payment_amount DECIMAL(18,2) NOT NULL DEFAULT 0,
     rent_type ENUM('fixed', 'percent') NOT NULL,
     rent_value DECIMAL(18,6) NOT NULL,
     rent_months SMALLINT UNSIGNED NOT NULL,
@@ -66,6 +67,11 @@ CREATE TABLE contract_conditions (
     CONSTRAINT condition_financing CHECK (
         (down_payment_percent = 100 AND financing_months = 0)
         OR (down_payment_percent < 100 AND financing_months BETWEEN 1 AND 48)
+    ),
+    CONSTRAINT condition_final_payment CHECK (
+        final_payment_amount >= 0 AND
+        ((down_payment_percent = 100 AND final_payment_amount = 0)
+         OR final_payment_amount <= price * (1 - down_payment_percent / 100))
     ),
     CONSTRAINT condition_rent CHECK (
         rent_months > 0 AND rent_value >= 0 AND

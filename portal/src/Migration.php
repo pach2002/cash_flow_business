@@ -4,7 +4,11 @@ namespace Flujo;
 use PDO;
 final class Migration {
     public static function upgrade(PDO $db,string $backupDirectory): void {
-        if((int)$db->query('SELECT MAX(version) FROM schema_versions')->fetchColumn()>=3)return;
-        throw new \RuntimeException('El modelo cambió. Ejecuta bin/reset-model.php --reset para respaldar y reiniciar con el modelo 3.');
+        $columns=$db->query("SHOW COLUMNS FROM contract_conditions LIKE 'final_payment_amount'")->fetch();
+        if(!$columns){
+            $db->exec('ALTER TABLE contract_conditions ADD COLUMN final_payment_amount DECIMAL(18,2) NOT NULL DEFAULT 0 AFTER financing_months');
+            $db->exec("ALTER TABLE contract_conditions ADD CONSTRAINT condition_final_payment CHECK (final_payment_amount >= 0 AND ((down_payment_percent = 100 AND final_payment_amount = 0) OR final_payment_amount <= price * (1 - down_payment_percent / 100)))");
+        }
+        $db->exec('INSERT IGNORE INTO schema_versions (version) VALUES (4)');
     }
 }

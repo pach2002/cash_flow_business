@@ -16,11 +16,11 @@ final class Repository
     }
     private static function fromTerms(array $row): array
     {
-        return ['price'=>(float)$row['price'],'down'=>(float)$row['down_payment_percent'],'terms'=>(int)$row['financing_months'],'rgType'=>$row['rent_type'],'rgValue'=>(float)$row['rent_value'],'rgMonths'=>(int)$row['rent_months']];
+        return ['price'=>(float)$row['price'],'down'=>(float)$row['down_payment_percent'],'terms'=>(int)$row['financing_months'],'finalPayment'=>(float)($row['final_payment_amount']??0),'rgType'=>$row['rent_type'],'rgValue'=>(float)$row['rent_value'],'rgMonths'=>(int)$row['rent_months']];
     }
     private static function toTerms(array $t): array
     {
-        return ['price'=>$t['price'],'down_payment_percent'=>$t['down'],'financing_months'=>$t['terms'],'rent_type'=>$t['rgType'],'rent_value'=>$t['rgValue'],'rent_months'=>$t['rgMonths']];
+        return ['price'=>$t['price'],'down_payment_percent'=>$t['down'],'financing_months'=>$t['terms'],'final_payment_amount'=>$t['finalPayment'],'rent_type'=>$t['rgType'],'rent_value'=>$t['rgValue'],'rent_months'=>$t['rgMonths']];
     }
     public function load(): array
     {

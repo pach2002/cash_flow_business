@@ -4,7 +4,7 @@ const STORAGE_KEY = 'sofia-cashflow-stable-v3';
 const PROJECTION_END_YEAR = 2050;
 const PROJECTION_END_MONTH = 12;
 const clone = value => JSON.parse(JSON.stringify(value));
-const FINANCIAL_FIELDS = ['price', 'down', 'terms', 'rgType', 'rgValue', 'rgMonths'];
+const FINANCIAL_FIELDS = ['price', 'down', 'terms', 'finalPayment', 'rgType', 'rgValue', 'rgMonths'];
 const financialTerms = c => Object.fromEntries(FINANCIAL_FIELDS.map(key => [key, c[key]]));
 const termsAt = (c, month) => financialTerms(c);
 const compositionAt = (p, month) => p.composition;
@@ -96,7 +96,7 @@ function visibleMonthCount(model = state) {
   model.products.forEach(p => p.conditions.forEach(c => c.sales.forEach((count, m) => {
     if (!(count > 0)) return;
     const terms = termsAt(c, m);
-    const financing = terms.down < 100 ? Number(terms.terms) : 0;
+    const financing = terms.down < 100 ? Number(terms.terms) + (terms.finalPayment > 0 ? 1 : 0) : 0;
     const rent = terms.rgValue > 0 ? Number(terms.rgMonths) : 0;
     end = Math.max(end, m + Math.max(financing, rent) + 1);
   })));
@@ -137,7 +137,8 @@ calcCondition = function(c, months = visibleMonthCount(state)) {
     let collection = 0, rg = 0;
     for (let s = 0; s < t; s++) {
       const cohort = termsAt(c, s), age = t - s, count = Number(c.sales[s] || 0);
-      if (age <= cohort.terms && cohort.terms > 0) collection += count * cohort.price * (1 - cohort.down / 100) / cohort.terms;
+      if (cohort.terms > 0 && age <= cohort.terms) collection += count * (cohort.price * (1 - cohort.down / 100) - cohort.finalPayment) / cohort.terms;
+      if (cohort.finalPayment > 0 && age === cohort.terms + 1) collection += count * cohort.finalPayment;
       if (age <= cohort.rgMonths) rg += count * (cohort.rgType === 'fixed' ? cohort.rgValue : cohort.price * cohort.rgValue / 100 / 12);
     }
     out.sales[t] = sales; out.real[t] = real; out.down[t] = down; out.financed[t] = real - down;
