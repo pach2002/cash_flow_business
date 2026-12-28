@@ -87,7 +87,7 @@ CREATE TABLE monthly_sales (
     PRIMARY KEY(condition_id,sale_month),
     FOREIGN KEY(condition_id) REFERENCES contract_conditions(id),
     CHECK(DAY(sale_month)=1 AND sale_month>='2025-01-01'),
-    CHECK(contracts>=0 AND (record_kind='projection' OR contracts=FLOOR(contracts)))
+    CHECK(contracts>=0)
 ) ENGINE=InnoDB;
 
 CREATE TABLE projection_rates (

@@ -18,3 +18,6 @@ La instalación crea la base `flujo_ventas_produccion`, sus nueve tablas y los d
 - 0 versiones guardadas.
 
 Los scripts no contienen `DROP`, `TRUNCATE` ni modificaciones destructivas. Si la base o alguna tabla ya existe, el primer archivo puede detenerse por seguridad; no sobrescribe datos. El volcado 03 debe importarse en una base nueva y vacía.
+# Migración de ventas históricas decimales
+
+Para actualizar una instalación existente, ejecuta `05_actual_sales_decimals.sql` en la base de datos del portal. Conserva todos los registros y permite hasta seis decimales en `monthly_sales.contracts`, tanto en `actual` como en `projection`.

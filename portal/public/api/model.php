@@ -27,7 +27,7 @@ try{
             $restoreId=$action==='restore'?\Flujo\Model::integer($body['scenarioId']??null,1,PHP_INT_MAX,'Escenario'):null;
             $mode=$action==='restore'?'restore':($body['mode']??'main');
             $createVersion=$action==='restore'||($body['createVersion']??true)===true;
-            $result=$repository->save($body['model']??[],$revision,$mode,$accepted,$body['name']??($action==='restore'?'Restauración':'Guardar versión'),$restoreId,$createVersion);
+            $result=$repository->save($body['model']??[],$revision,$mode,$accepted,$body['name']??'', $restoreId,$createVersion);
             $result['model']=\Flujo\Model::client($result['model']);
         }else throw new DomainException('Operación desconocida.');
     }else{http_response_code(405);header('Allow: GET, POST');$result=['error'=>'Método no permitido.'];}

@@ -61,7 +61,7 @@
     .panel-head p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
     .head-tools { display: flex; gap: 8px; align-items: center; }
     .select { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 8px 9px; color: var(--ink); }
-    .table-wrap { overflow: auto; max-height: calc(100vh - 250px); min-height: 320px; }
+    .table-wrap { overflow: auto; height: calc(100vh - 140px); min-height: 520px; }
     table { border-collapse: separate; border-spacing: 0; min-width: 1050px; width: 100%; }
     th, td { border-right: 1px solid #edf1f0; border-bottom: 1px solid #edf1f0; padding: 8px 10px; text-align: right; white-space: nowrap; }
     th { position: sticky; top: 0; z-index: 3; background: #f7faf9; color: var(--muted); font-size: 11px; font-weight: 750; }
@@ -200,7 +200,6 @@
         <button class="btn" id="showBreakdown" aria-pressed="true" aria-controls="breakdownView">Desglose mensual</button>
         <button class="btn" id="showCatalog" aria-pressed="false" aria-controls="catalogView">Productos y condiciones</button>
         <button class="btn" id="showInventory" aria-pressed="false" aria-controls="inventoryView">Unidades e inventario</button>
-        <button class="btn" id="showPlayground" aria-pressed="false" aria-controls="breakdownView">Playground de proyección</button>
       </nav>
       <p id="appNotice" role="status" aria-live="polite"></p>
       <div class="scenario-bar" id="timelineBar">
@@ -208,29 +207,24 @@
         <p id="timelineSummary" class="subtitle"></p>
         <p id="serverStatus" role="status" class="subtitle"></p>
         <div class="actions" id="timelineActions">
-          <button class="btn" id="openScenario">Abrir playground</button>
-          <button class="btn" id="unlockHistory">Corregir históricos…</button>
+          <button class="btn" id="unlockHistory">Corregir histórico</button>
+          <button class="btn" id="clearProjections">Limpiar proyecciones</button>
           <button class="btn" id="lockHistory" hidden>Terminar corrección</button>
         </div>
       </div>
-      <section class="scenario-bar" id="playgroundControls" hidden aria-label="Controles de proyección">
-        <strong>Simulación provisional</strong>
-        <p>Los históricos son referencia. Los cambios futuros se publican en el tablero principal solo al guardar.</p>
+      <section class="scenario-bar" id="playgroundControls" aria-label="Controles de proyección">
         <div class="playground-inputs">
           <label>Crecimiento global (%)<input id="forecastRate" type="number" step="any" min="-100" max="10000" value="10"></label>
           <button class="btn" id="applyForecast">Aplicar porcentaje global</button>
           <label>Proyección disponible hasta<input id="projectionUntil" type="month" readonly></label>
         </div>
-        <div class="actions"><button class="btn" id="discardScenario">Descartar simulación</button><button class="btn primary" id="saveScenario">Guardar versión</button></div>
+        <div class="actions"><button class="btn" id="discardScenario" hidden>Descartar cambios futuros</button><button class="btn primary" id="saveScenario">Guardar versión</button></div>
       </section>
 
       <div class="workspace" id="breakdownView">
         <section class="panel">
-          <div class="panel-head">
-            <div><h2>Desglose por concepto</h2><p>Producto → precio → enganche → financiamiento → renta garantizada.<br>Cada agrupación muestra su subtotal. Expande hasta RG para capturar ventas.</p></div>
-            <div class="head-tools">
-              <label for="detailLevel" class="subtitle">Mostrar hasta</label>
-              <select class="select" id="detailLevel">
+          <div class="panel-head" hidden>
+            <div class="head-tools"><select class="select" id="detailLevel">
                 <option value="0">Totales por concepto</option>
                 <option value="1">Producto</option>
                 <option value="2">Precio</option>
@@ -244,7 +238,6 @@
           </div>
           <p id="salesError" class="error-message" role="alert"></p>
           <div class="table-wrap"><table id="flowTable"></table></div>
-          <div class="legend"><span><i style="background:#dff2e9"></i> Conceptos y totales</span><span>▸ Expandir un nivel · ▾ Contraer</span><span><i style="background:#f7fffb;border:1px solid #b9d7cd"></i> Contratos editables en Ventas → RG</span></div>
         </section>
 
       </div>
@@ -460,7 +453,7 @@
       const calculations = new Map();
       state.products.forEach(p => p.conditions.forEach(c => calculations.set(c, calcCondition(c, months))));
       const allConditions = state.products.flatMap(p => p.conditions);
-      let html = `<thead><tr><th scope="col"><span class="growth-heading">Crecimiento mensual</span>Concepto / producto / condición</th>${Array.from({length: months}, (_, i) => renderMonthHeading(i)).join('')}</tr></thead>`;
+      let html = `<thead><tr><th scope="col"><select class="select" id="tableDetailLevel" aria-label="Nivel de desglose">${field('detailLevel').innerHTML}</select></th>${Array.from({length: months}, (_, i) => renderMonthHeading(i)).join('')}</tr></thead>`;
 
       metrics.forEach((metric, metricIndex) => {
         const format = metric.key === 'sales' ? number : money;
@@ -510,6 +503,8 @@
         html += '</tbody>';
       });
       table.innerHTML = html;
+      field('tableDetailLevel').value = field('detailLevel').value;
+      field('tableDetailLevel').addEventListener('change', e => { field('detailLevel').value=e.target.value; field('detailLevel').dispatchEvent(new Event('change')); });
       wrap.scrollTop = scrollTop;
       wrap.scrollLeft = scrollLeft;
       document.querySelectorAll('[data-toggle-path]').forEach(btn => btn.addEventListener('click', () => {

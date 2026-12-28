@@ -25,7 +25,8 @@ final class Repository
     public function load(): array
     {
         $s=$this->rows('model_settings')[0];
-        $model=['start'=>'2025-01','cutoff'=>Model::index($s['historical_through']),'monthCount'=>Model::index($s['projection_through'])+1,'nextIds'=>(int)$s['next_entity_id'],'units'=>[],'products'=>[],'forecastSettings'=>['rate'=>(float)$s['global_growth'],'monthlyRates'=>[]]];
+        $calendarCutoff=max(0,Model::index((new \DateTimeImmutable('first day of this month'))->modify('-1 month')->format('Y-m-01')));
+        $model=['start'=>'2025-01','cutoff'=>max(Model::index($s['historical_through']),$calendarCutoff),'monthCount'=>max(Model::index($s['projection_through'])+1,$calendarCutoff+2),'nextIds'=>(int)$s['next_entity_id'],'units'=>[],'products'=>[],'forecastSettings'=>['rate'=>(float)$s['global_growth'],'monthlyRates'=>[]]];
         foreach($this->rows('unit_types') as $u)$model['units'][]=['id'=>(int)$u['id'],'name'=>$u['name'],'stock'=>(int)$u['stock']];
         $products=[];$conditions=[];
         foreach($this->rows('products') as $p)$products[$p['id']]=['id'=>(int)$p['id'],'name'=>$p['name'],'composition'=>[],'monthComposition'=>[],'conditions'=>[]];
@@ -34,7 +35,7 @@ final class Repository
         foreach($this->rows('monthly_sales') as $r)$conditions[$r['condition_id']]['sales'][Model::index($r['sale_month'])]=(float)$r['contracts'];
         foreach($conditions as $c){$pid=$c['productId'];unset($c['productId']);$products[$pid]['conditions'][]=$c;}
         $model['products']=array_values($products);
-        foreach($this->rows('projection_rates') as $r)$model['forecastSettings']['monthlyRates'][Model::index($r['projection_month'])]=(float)$r['growth_percent'];
+        foreach($this->rows('projection_rates') as $r)if(Model::index($r['projection_month'])>$model['cutoff'])$model['forecastSettings']['monthlyRates'][Model::index($r['projection_month'])]=(float)$r['growth_percent'];
         return ['model'=>Model::normalize($model),'revision'=>(int)$s['revision']];
     }
     public function current(): array
@@ -58,7 +59,7 @@ final class Repository
             }
         }
         foreach($model['forecastSettings']['monthlyRates'] as $m=>$rate)$this->insert('projection_rates',['projection_month'=>Model::month((int)$m),'growth_percent'=>$rate]);
-        $this->db->prepare('UPDATE model_settings SET projection_through=?,global_growth=?,next_entity_id=?,revision=revision+1 WHERE id=1')->execute([Model::month($model['monthCount']-1),$model['forecastSettings']['rate'],$model['nextIds']]);
+        $this->db->prepare('UPDATE model_settings SET historical_through=?,projection_through=?,global_growth=?,next_entity_id=?,revision=revision+1 WHERE id=1')->execute([Model::month($model['cutoff']),Model::month($model['monthCount']-1),$model['forecastSettings']['rate'],$model['nextIds']]);
     }
     private function archive(array $model,string $name,?int $origin,?int $restored,bool $accepted): int
     {
@@ -69,6 +70,7 @@ final class Repository
     {
         if(!in_array($mode,['main','projection','restore'],true))Model::fail('Operación inválida.');
         $name=Model::name($name,120);
+        if($createVersion && !str_starts_with($name,'[USUARIO] '))Model::fail('La versión requiere una descripción.');
         $this->db->beginTransaction();
         try{
             $revision=(int)$this->db->query('SELECT revision FROM model_settings WHERE id=1 FOR UPDATE')->fetchColumn();
@@ -81,13 +83,13 @@ final class Repository
                 $input=json_decode($snapshot['model_json'],true,512,JSON_THROW_ON_ERROR);
             }
             $after=Model::normalize($input);
-            if($after['cutoff']!==$before['cutoff'])Model::fail('El corte histórico permanece fijo en esta etapa.');
+            if($after['cutoff']!==$before['cutoff'])Model::fail('La fecha histórica cambió. Recarga el tablero antes de guardar.');
             if($mode!=='restore')Model::validateEdits($before,$after,$mode,$historyAccepted);
             $historicalChange=Model::history($before)!=Model::history($after);
             if($historicalChange && ($mode==='projection' || !$historyAccepted))Model::fail('Los históricos cambiaron. Debes aceptar la advertencia antes de corregirlos o restaurarlos.');
             if($mode==='projection' && $before['units']!=$after['units'])Model::fail('La proyección debe usar el inventario vigente.');
             $origin=$createVersion?$this->db->query('SELECT MAX(id) FROM saved_scenarios')->fetchColumn():null;
-            $backup=$createVersion?$this->archive($before,'Estado anterior a '.$name,$origin?(int)$origin:null,null,false):null;
+            $backup=$createVersion?$this->archive($before,'[TÉCNICO] Estado anterior a '.mb_substr($name,10,80),$origin?(int)$origin:null,null,false):null;
             $this->write($after);
             $id=$createVersion?$this->archive($after,$name,$backup,$restoreId,$historyAccepted):null;
             $result=$this->load();$result['scenarioId']=$id;
@@ -96,6 +98,6 @@ final class Repository
     }
     public function scenarios(): array
     {
-        return $this->db->query('SELECT id,name,created_at,origin_id,restored_from_id,history_accepted_at FROM saved_scenarios ORDER BY id DESC')->fetchAll();
+        return $this->db->query("SELECT id,name,created_at,origin_id,restored_from_id,history_accepted_at FROM saved_scenarios WHERE name NOT LIKE '[TÉCNICO]%' AND name NOT LIKE 'Estado anterior a %' ORDER BY id DESC")->fetchAll();
     }
 }

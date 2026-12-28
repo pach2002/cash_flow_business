@@ -85,7 +85,7 @@ final class Model
                 foreach ($c['sales'] as $m=>$count) {
                     $m=self::integer($m,0,2399,'Mes');
                     // Null is an uncaptured month; zero is an explicitly recorded value.
-                    $condition['sales'][$m]=$count===null?null:self::decimal($count,0,1e8,$m<=$cutoff?0:6,'Contratos');
+                    $condition['sales'][$m]=$count===null?null:self::decimal($count,0,1e8,6,'Contratos');
                     if($count>0)$out['monthCount']=max($out['monthCount'],$m+1);
                 }
                 if($condition['sales']) {

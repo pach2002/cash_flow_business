@@ -59,6 +59,13 @@ function fixModelStart(model) {
   return model;
 }
 fixModelStart(mainState);
+const calendarParts = new Intl.DateTimeFormat('en-US', {timeZone:'America/Cancun',year:'numeric',month:'2-digit'}).formatToParts(new Date());
+const currentYear = Number(calendarParts.find(part=>part.type==='year').value);
+const currentMonthNumber = Number(calendarParts.find(part=>part.type==='month').value);
+const elapsedMonths = (currentYear-2025)*12+currentMonthNumber-1;
+mainState.cutoff = Math.max(mainState.cutoff, elapsedMonths-1, 0);
+mainState.monthCount = Math.max(mainState.monthCount, mainState.cutoff+2);
+for (const month of Object.keys(mainState.forecastSettings?.monthlyRates || {})) if (Number(month)<=mainState.cutoff) delete mainState.forecastSettings.monthlyRates[month];
 freezeHistorical(mainState);
 state = mainState;
 let persistedKey = '';
@@ -114,16 +121,15 @@ function renderMonthHeading(i) {
   const rate = settings?.monthlyRates?.[i] ?? settings?.overrides?.[i] ?? settings?.rate;
   const isTail = i >= projectionEnd(state);
   const growth = i <= state.cutoff || isTail ? '<span aria-label="Sin proyección de ventas">—</span>' :
-    state === playground ? `<input class="monthly-growth" data-growth-month="${i}" type="number" min="-100" max="10000" step="any" value="${rate ?? 10}" aria-label="Crecimiento de ${escapeHtml(monthLabel(i))} (%)"><span>%</span>` :
-    `<span>${rate === undefined ? '—' : decimal(rate) + '%'}</span>`;
+    `<input class="monthly-growth" data-growth-month="${i}" type="number" min="-100" max="10000" step="any" value="${rate ?? 10}" aria-label="Crecimiento de ${escapeHtml(monthLabel(i))} (%)"><span>%</span>`;
   return `<th class="${i <= state.cutoff ? 'history-cell' : 'forecast-cell'}"><div class="growth-control">${growth}</div>${escapeHtml(monthLabel(i))}<span class="month-kind">${i <= state.cutoff ? 'Histórico · real' : isTail ? 'Cobranza / RG pendiente' : playground && state === playground ? 'Provisional' : recorded ? 'Proyección guardada' : 'Futuro · sin proyección'}</span></th>`;
 }
 function renderSaleCell(p, c, i) {
   const historical = i <= state.cutoff;
-  const editable = state === playground ? !historical && i < projectionEnd(state) : historical && historicalUnlocked;
+  const editable = historical ? historicalUnlocked : i < projectionEnd(state);
   return `<td class="${historical ? 'history-cell' : 'forecast-cell'}">${editable
-    ? `<input class="sales-input" type="number" min="0" step="${historical ? '1' : 'any'}" value="${c.sales[i] || 0}" data-product-id="${p.id}" data-condition-id="${c.id}" data-month="${i}" aria-label="Ventas ${escapeHtml(c.name)}, ${escapeHtml(monthLabel(i))}">`
-    : `<span title="${historical ? 'Registro real protegido' : 'Edita esta estimación en el playground'}">${decimal(c.sales[i])}</span>`}</td>`;
+    ? `<input class="sales-input" type="number" min="0" step="any" value="${c.sales[i] || 0}" data-product-id="${p.id}" data-condition-id="${c.id}" data-month="${i}" aria-label="Ventas ${escapeHtml(c.name)}, ${escapeHtml(monthLabel(i))}">`
+    : `<span title="Registro real protegido">${decimal(c.sales[i])}</span>`}</td>`;
 }
 
 // The same financial formulas now read the terms of each sale's own month.
@@ -162,15 +168,16 @@ validateInventory = function(products = state.products, units = state.units) {
       if (!composition.length || new Set(composition.map(x => x.unitId)).size !== composition.length ||
           composition.some(x => !units.some(u => u.id === x.unitId) || !Number.isSafeInteger(x.quantity) || x.quantity < 1)) return 'La composición requiere destinos válidos y cantidades enteras positivas.';
     }
-    if (p.conditions.some(c => c.sales.some((n, m) => n !== null && (!Number.isFinite(n) || n < 0 || n > Number.MAX_SAFE_INTEGER || (m <= state.cutoff && !Number.isInteger(n)))))) return 'Las ventas reales deben ser enteras; las proyecciones admiten decimales no negativos.';
+    if (p.conditions.some(c => c.sales.some(n => n !== null && (!Number.isFinite(n) || n < 0 || n > Number.MAX_SAFE_INTEGER)))) return 'Las ventas deben ser decimales no negativos.';
   }
   return inventoryRows(products, units).filter(u => !Number.isFinite(u.used) || u.used > u.stock + 1e-7)
     .map(u => `${u.name}: se requieren ${decimal(u.used)} fracciones y hay ${decimal(u.stock)} en stock.`).join('\n');
 };
 setSale = function(productId, conditionId, month, value) {
   if (state === playground && month <= state.cutoff) return 'El playground no permite modificar históricos.';
-  if (state === mainState && (month > state.cutoff || !historicalUnlocked)) return 'Edita las proyecciones en el playground. Los históricos requieren aceptar la advertencia.';
-  if (!Number.isFinite(value) || value < 0 || (month <= state.cutoff && !Number.isInteger(value))) return 'Cantidad inválida: usa enteros en históricos y decimales no negativos en proyecciones.';
+  if (month > state.cutoff && state !== playground) enterPlayground();
+  if (month <= state.cutoff && !historicalUnlocked) return 'Los históricos requieren aceptar la advertencia.';
+  if (!Number.isFinite(value) || value < 0) return 'Cantidad inválida: usa decimales no negativos.';
   const p = state.products.find(x => x.id === productId), c = p.conditions.find(x => x.id === conditionId);
   const previous = state === mainState ? clone(mainState) : null;
   const sales = Array.from({length: Math.max(month + 1, c.sales.length)}, (_, i) => i === month ? value : (c.sales[i] || 0));
@@ -209,8 +216,7 @@ render = function() {
   }
   field('boardMode').textContent = 'Control de versión';
   field('timelineSummary').textContent = `Inicio fijo: ${monthLabel(0)} · Históricos hasta ${monthLabel(state.cutoff)} · ${state === playground ? 'Versión provisional en edición.' : 'Versión actual del tablero.'}`;
-  field('playgroundControls').hidden = state !== playground;
-  field('openScenario').hidden = state === playground;
+  field('discardScenario').hidden = state !== playground;
   field('unlockHistory').hidden = state === playground || historicalUnlocked;
   field('lockHistory').hidden = state === playground || !historicalUnlocked;
   field('projectionUntil').value = monthValue(projectionEnd(state) - 1);
@@ -229,11 +235,10 @@ render = function() {
 };
 const originalShowView = showView;
 showView = function(view) {
-  if (view === 'playground') { enterPlayground(); return; }
-  if (view === 'breakdown') { state = mainState; historicalUnlocked = false; }
+  if (view === 'breakdown' && state !== playground) state = mainState;
+  if ((view === 'catalog' || view === 'inventory') && playground) { notifyUser('Guarda o descarta los cambios futuros antes de cambiar de sección.'); return; }
   activeView = view;
   originalShowView(view);
-  field('showPlayground').setAttribute('aria-pressed', String(state === playground));
   render();
 };
 function enterPlayground() {
@@ -249,16 +254,12 @@ function enterPlayground() {
   }
   state = playground;
   historicalUnlocked = false;
-  activeView = 'playground';
+  activeView = 'breakdown';
   originalShowView('breakdown');
-  field('showBreakdown').setAttribute('aria-pressed', 'false');
-  field('showPlayground').setAttribute('aria-pressed', 'true');
   detailDepth = 5;
   field('detailLevel').value = '5';
   render();
 }
-field('showPlayground').addEventListener('click', enterPlayground);
-field('openScenario').addEventListener('click', enterPlayground);
 function validRate(value) { return Number.isFinite(value) && value >= -100 && value <= 10000; }
 function projectionEnd(model) {
   const configured = (PROJECTION_END_YEAR - 2025) * 12 + PROJECTION_END_MONTH;
@@ -269,7 +270,7 @@ function projectionEnd(model) {
   return end;
 }
 function recalculateProjection(settings, startMonth) {
-  if (state !== playground) return 'Abre el playground.';
+  if (state !== playground) enterPlayground();
   const candidate = clone(playground);
   const entries = candidate.products.flatMap(p => p.conditions.map(c => ({p, c})));
   if (!entries.length) return 'No hay condiciones para proyectar.';
@@ -302,14 +303,14 @@ function recalculateProjection(settings, startMonth) {
   return '';
 }
 function applyGrowth(rate) {
-  if (state !== playground) return 'Abre el playground.';
+  if (state !== playground) enterPlayground();
   if (!validRate(rate)) return 'Indica un porcentaje entre -100 y 10000.';
   const settings = {rate, monthlyRates: {}};
   for (let m = playground.cutoff + 1; m < projectionEnd(playground); m++) settings.monthlyRates[m] = rate;
   return recalculateProjection(settings, playground.cutoff + 1);
 }
 function setMonthlyGrowth(month, rate) {
-  if (state !== playground) return 'Abre el playground.';
+  if (state !== playground) enterPlayground();
   if (!Number.isInteger(month) || month <= playground.cutoff || month >= projectionEnd(playground)) return 'Selecciona un mes futuro visible.';
   if (!validRate(rate)) return 'Indica un porcentaje entre -100 y 10000.';
   const settings = clone(projectionSettings);
@@ -343,7 +344,7 @@ function saveProjection() {
   // Forecasts are committed only by this explicit action.
   if (!writeModel(candidate)) return storageError;
   mainState = candidate; state = mainState; playground = null; historicalUnlocked = false;
-  originalShowView('breakdown'); field('showPlayground').setAttribute('aria-pressed','false');
+  originalShowView('breakdown');
   render();
   return '';
 }
@@ -355,6 +356,16 @@ field('discardScenario').addEventListener('click', () => {
   playground = null; state = mainState; showView('breakdown');
   notifyUser('Simulación descartada. Se conservan los datos guardados del tablero principal.');
 });
+field('clearProjections').addEventListener('click', () => {
+  if (state !== playground) enterPlayground();
+  playground.products.forEach(p => p.conditions.forEach(c => {
+    for (let month = playground.cutoff + 1; month < c.sales.length; month++) c.sales[month] = 0;
+  }));
+  projectionSettings = {rate: 0, monthlyRates: {}};
+  field('forecastRate').value = 0;
+  render();
+  notifyUser('Proyecciones futuras limpias. Guarda una versión para conservar el cambio o descarta los cambios futuros.');
+});
 
 field('unlockHistory').addEventListener('click', () => { field('historyConsent').checked = false; field('historyDialog').showModal(); });
 field('cancelHistory').addEventListener('click', () => field('historyDialog').close());
@@ -362,7 +373,7 @@ field('acceptHistory').addEventListener('click', () => {
   if (!field('historyConsent').checked) return;
   state = mainState; historicalUnlocked = true; field('historyDialog').close();
   detailDepth = 5; field('detailLevel').value = '5'; render();
-  notifyUser('Corrección histórica habilitada. Las ventas reales requieren enteros y se guardan localmente. Pulsa «Terminar corrección» al finalizar.');
+  notifyUser('Corrección histórica habilitada. Las ventas admiten decimales no negativos. Pulsa «Terminar corrección» al finalizar.');
 });
 field('lockHistory').addEventListener('click', () => { historicalUnlocked = false; render(); notifyUser('Históricos protegidos de nuevo.'); });
 // A condition owns one configuration; existing sales keep referencing it.
@@ -395,11 +406,11 @@ openUnitEditor=function(id=null) {
   originalOpenUnit(id);
 };
 field('conditionForm').querySelector('p.subtitle').textContent='Una configuración por condición. Si tiene ventas, crea otra condición para ofrecer términos diferentes.';
+field('forecastRate').value = mainState.forecastSettings?.rate ?? 10;
 field('productForm').querySelector('p.subtitle').textContent='Una composición por producto. Si tiene ventas, crea otro producto para una combinación diferente.';
 document.querySelector('.eyebrow').textContent='Modelo de ventas · demo de escenarios';
 document.querySelector('.inventory-table thead').innerHTML='<tr><th>Destino</th><th>Stock total</th><th>Ventas reales</th><th>Proyectadas</th><th>Disponible real</th><th>Saldo del escenario</th><th>Acciones</th></tr>';
 document.querySelector('#inventoryView .subtitle').textContent='Las ventas reales consumen inventario. Las proyecciones estiman su uso futuro y limitan el saldo del escenario; no equivalen a ventas reales.';
-document.querySelector('#breakdownView .panel-head p').textContent='Agrupación por producto y condición de venta. Cada mes registra la cantidad de contratos vendidos.';
 document.querySelector('#catalogView .subtitle').textContent='Estos valores son los que se guardan y se usan en todos los cálculos de la condición.';
 render();
-notifyUser(storageError || 'Inicio fijo: enero de 2025. Se conservaron las fechas de los registros existentes. En el playground puedes ampliar la proyección; el final de la tabla incluye los cobros y rentas pendientes.');
+notifyUser(storageError || 'Inicio fijo: enero de 2025. El tablero incluye las ventas, los cobros y las rentas pendientes.');
